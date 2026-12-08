@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="mithaqBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0F5C5A" />
+      <stop offset="100%" stop-color="#0B1A19" />
+    </linearGradient>
+    <linearGradient id="mithaqGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E5BE6A" />
+      <stop offset="100%" stop-color="#C89B3C" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#mithaqBg)" />
+  <rect x="24" y="24" width="464" height="464" rx="96" fill="none" stroke="url(#mithaqGold)" stroke-opacity="0.4" stroke-width="6" />
+  <text x="256" y="328" text-anchor="middle" font-family="Cairo, Tajawal, sans-serif" font-size="270" font-weight="900" fill="url(#mithaqGold)">م</text>
+</svg>

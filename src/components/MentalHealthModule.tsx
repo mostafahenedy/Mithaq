@@ -1,22 +1,22 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Sparkles, 
-  Play, 
-  Pause, 
-  RotateCcw, 
-  HeartHandshake, 
-  Smile, 
-  Frown, 
-  Meh, 
-  Zap, 
-  ShieldCheck, 
+import {
+  Sparkles,
+  Play,
+  Pause,
+  HeartHandshake,
+  Smile,
+  Frown,
+  Meh,
+  Zap,
+  ShieldCheck,
   Activity,
-  CheckCircle2,
   Volume2,
-  VolumeX
+  VolumeX,
 } from 'lucide-react';
+import { useLanguage } from '../contexts/LanguageContext';
 
 export const MentalHealthModule: React.FC = () => {
+  const { isAr, tx } = useLanguage();
   const [selectedMood, setSelectedMood] = useState<string>('calm');
   const [moodLogged, setMoodLogged] = useState(false);
 
@@ -27,7 +27,6 @@ export const MentalHealthModule: React.FC = () => {
   const [totalCycles, setTotalCycles] = useState(0);
   const [soundEnabled, setSoundEnabled] = useState(true);
 
-  // Audio Synth Generator for Relaxing Meditation Ambient Frequency
   const playCalmTone = (frequency: number, duration: number) => {
     if (!soundEnabled) return;
     try {
@@ -47,8 +46,8 @@ export const MentalHealthModule: React.FC = () => {
 
       osc.start();
       osc.stop(audioCtx.currentTime + duration);
-    } catch (e) {
-      // Audio context fallbacks
+    } catch {
+      // Audio context fallback
     }
   };
 
@@ -59,20 +58,19 @@ export const MentalHealthModule: React.FC = () => {
         setPhaseTimer((prev) => {
           if (prev > 1) return prev - 1;
 
-          // Transition to next breathing stage
           if (breathingPhase === 'inhale') {
             setBreathingPhase('hold');
             playCalmTone(220, 7);
-            return 7; // Hold for 7s
+            return 7;
           } else if (breathingPhase === 'hold') {
             setBreathingPhase('exhale');
             playCalmTone(174, 8);
-            return 8; // Exhale for 8s
+            return 8;
           } else {
             setBreathingPhase('inhale');
             setTotalCycles((c) => c + 1);
             playCalmTone(285, 4);
-            return 4; // Inhale for 4s
+            return 4;
           }
         });
       }, 1000);
@@ -95,16 +93,20 @@ export const MentalHealthModule: React.FC = () => {
 
   return (
     <div className="space-y-8">
-      
       {/* Header Banner */}
       <div className="bg-[#0F5C5A] text-white rounded-3xl p-6 sm:p-8 shadow-lg relative overflow-hidden flex flex-col md:flex-row items-center justify-between gap-6">
         <div className="space-y-2 max-w-xl">
           <span className="text-[11px] bg-[#C89B3C] text-slate-900 font-extrabold px-3 py-1 rounded-full">
-            الصحة النفسية والسكينة الأسرية
+            {tx('الصحة النفسية والسكينة الأسرية', 'Mental Wellness & Family Serenity')}
           </span>
-          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">واحة السلام والتعافي الذاتي</h2>
+          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+            {tx('واحة السلام والتعافي الذاتي', 'Oasis of Peace & Emotional Recovery')}
+          </h2>
           <p className="text-emerald-100 text-xs sm:text-sm leading-relaxed">
-            تمارين التنفس الموجه، مقاييس إدارة القلق والاحتراق النفسي، ومساندة متكاملة للحد من التوتر اليومي واستعادة التوازن الوجداني.
+            {tx(
+              'تمارين التنفس الموجه، مقاييس إدارة القلق والاحتراق النفسي، ومساندة متكاملة للحد من التوتر اليومي واستعادة التوازن الوجداني.',
+              'Guided breathing exercises, burnout & anxiety self-checks, and calming tools to ease daily pressure and restore emotional balance.'
+            )}
           </p>
         </div>
 
@@ -117,25 +119,32 @@ export const MentalHealthModule: React.FC = () => {
 
       {/* Daily Mood Tracker */}
       <div className="bg-white dark:bg-[#122625] rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="font-extrabold text-base text-slate-900 dark:text-white">سجل حالتك الشعورية والوجدانية اليوم</h3>
-            <p className="text-xs text-slate-500">متابعة مشاعرك تساعدك ومستشارك في فهم محفزات الهدوء والضغط النفسي.</p>
+            <h3 className="font-extrabold text-base text-slate-900 dark:text-white">
+              {tx('سجل حالتك الشعورية والوجدانية اليوم', 'Log Your Emotional State Today')}
+            </h3>
+            <p className="text-xs text-slate-500">
+              {tx(
+                'متابعة مشاعرك تساعدك ومستشارك في فهم محفزات الهدوء والضغط النفسي.',
+                'Tracking your mood helps you and your counselor spot triggers of calm and emotional stress.'
+              )}
+            </p>
           </div>
           {moodLogged && (
             <span className="text-xs text-emerald-600 font-bold bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1 rounded-full border border-emerald-500/20">
-              ✓ تم تسجيل شعورك بنجاح
+              ✓ {tx('تم تسجيل شعورك بنجاح', 'Mood logged successfully')}
             </span>
           )}
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-2">
           {[
-            { id: 'happy', label: 'سعيد ومستقر', icon: Smile, color: 'text-emerald-500 bg-emerald-50 dark:bg-emerald-950/30' },
-            { id: 'calm', label: 'هادئ ومطمئن', icon: HeartHandshake, color: 'text-[#0F5C5A] bg-[#0F5C5A]/10' },
-            { id: 'neutral', label: 'متوسط الحماس', icon: Meh, color: 'text-amber-500 bg-amber-50 dark:bg-amber-950/30' },
-            { id: 'anxious', label: 'قلق ومشتت', icon: Zap, color: 'text-orange-500 bg-orange-50 dark:bg-orange-950/30' },
-            { id: 'exhausted', label: 'مجهد ومنهك', icon: Frown, color: 'text-rose-500 bg-rose-50 dark:bg-rose-950/30' }
+            { id: 'happy', label: tx('سعيد ومستقر', 'Happy & Grounded'), icon: Smile, color: 'text-emerald-500 bg-emerald-50 dark:bg-emerald-950/30' },
+            { id: 'calm', label: tx('هادئ ومطمئن', 'Calm & Reassured'), icon: HeartHandshake, color: 'text-[#0F5C5A] bg-[#0F5C5A]/10' },
+            { id: 'neutral', label: tx('متوسط الحماس', 'Neutral / Steady'), icon: Meh, color: 'text-amber-500 bg-amber-50 dark:bg-amber-950/30' },
+            { id: 'anxious', label: tx('قلق ومشتت', 'Anxious / Distracted'), icon: Zap, color: 'text-orange-500 bg-orange-50 dark:bg-orange-950/30' },
+            { id: 'exhausted', label: tx('مجهد ومنهك', 'Drained / Exhausted'), icon: Frown, color: 'text-rose-500 bg-rose-50 dark:bg-rose-950/30' },
           ].map((m) => {
             const Icon = m.icon;
             const isSelected = selectedMood === m.id;
@@ -160,15 +169,13 @@ export const MentalHealthModule: React.FC = () => {
         </div>
       </div>
 
-      {/* Headspace/Calm-Style Guided Breathing Studio */}
+      {/* Guided Breathing Studio */}
       <div className="bg-gradient-to-b from-[#0B1A19] to-[#0F5C5A] text-white rounded-3xl p-8 shadow-2xl border border-[#C89B3C]/30 text-center space-y-6 relative overflow-hidden">
-        
-        {/* Toggle Audio */}
-        <div className="absolute top-6 left-6">
+        <div className="absolute top-6 end-6">
           <button
             onClick={() => setSoundEnabled(!soundEnabled)}
             className="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 transition text-white"
-            title="الصوت الاسترخائي"
+            title={tx('الصوت الاسترخائي', 'Calming Ambient Sound')}
           >
             {soundEnabled ? <Volume2 className="w-5 h-5 text-[#C89B3C]" /> : <VolumeX className="w-5 h-5 text-white/50" />}
           </button>
@@ -176,19 +183,22 @@ export const MentalHealthModule: React.FC = () => {
 
         <div className="max-w-md mx-auto space-y-2">
           <span className="text-xs text-[#C89B3C] font-extrabold tracking-widest uppercase">
-            تقنية التنفس الأمني (4 - 7 - 8)
+            {tx('تقنية التنفس الآمن (4 - 7 - 8)', 'Guided Breathing Technique (4 - 7 - 8)')}
           </span>
-          <h3 className="text-2xl font-black">جلسة الهدوء والتنفس الأسري العميق</h3>
+          <h3 className="text-2xl font-black">
+            {tx('جلسة الهدوء والتنفس الأسري العميق', 'Deep Family Calm & Breathing Session')}
+          </h3>
           <p className="text-xs text-emerald-100 leading-relaxed">
-            ممارسة مثبتة علمياً لتهدئة الجهاز العصبي، خفض معدل ضربات القلب، والتخلص السريع من توتر النقاشات الشديدة.
+            {tx(
+              'ممارسة مثبتة علمياً لتهدئة الجهاز العصبي، خفض معدل ضربات القلب، والتخلص السريع من توتر النقاشات الشديدة.',
+              'Scientifically proven to calm the nervous system, lower heart rate, and quickly release tension after heated discussions.'
+            )}
           </p>
         </div>
 
-        {/* Breathing Animated Circle */}
         <div className="py-8 flex flex-col items-center justify-center relative">
-          
           <div
-            className={`w-48 h-48 sm:w-56 sm:h-56 rounded-full flex flex-col items-center justify-center transition-all duration-1000 border-4 shadow-2xl relative ${
+            className={`w-48 h-48 sm:w-56 sm:h-56 rounded-full flex flex-col items-center justify-center transition-all duration-1000 border-4 shadow-2xl relative px-4 ${
               breathingPhase === 'inhale'
                 ? 'scale-110 bg-gradient-to-br from-[#0F5C5A] to-[#157A77] border-[#C89B3C] shadow-[#C89B3C]/30'
                 : breathingPhase === 'hold'
@@ -198,15 +208,13 @@ export const MentalHealthModule: React.FC = () => {
           >
             <span className="text-4xl font-black text-[#C89B3C]">{phaseTimer}</span>
             <span className="text-sm font-bold mt-1 text-white">
-              {breathingPhase === 'inhale' && 'خذ شهيقاً عميقاً من الأنف...'}
-              {breathingPhase === 'hold' && 'احتبس أنفاسك بهدوء...'}
-              {breathingPhase === 'exhale' && 'أخرج الزفير ببطء شديد...'}
+              {breathingPhase === 'inhale' && tx('خذ شهيقاً عميقاً من الأنف...', 'Inhale deeply through your nose...')}
+              {breathingPhase === 'hold' && tx('احتبس أنفاسك بهدوء...', 'Hold your breath gently...')}
+              {breathingPhase === 'exhale' && tx('أخرج الزفير ببطء شديد...', 'Exhale slowly and smoothly...')}
             </span>
           </div>
-
         </div>
 
-        {/* Action Controls */}
         <div className="flex items-center justify-center gap-4">
           {!isBreathingActive ? (
             <button
@@ -214,7 +222,7 @@ export const MentalHealthModule: React.FC = () => {
               className="px-8 py-3.5 rounded-2xl bg-[#C89B3C] text-slate-900 font-extrabold text-sm hover:bg-[#E5BE6A] transition shadow-lg flex items-center gap-2 transform hover:-translate-y-0.5"
             >
               <Play className="w-5 h-5 fill-slate-900" />
-              <span>ابدأ تمرين التنفس الآن</span>
+              <span>{tx('ابدأ تمرين التنفس الآن', 'Start Breathing Exercise')}</span>
             </button>
           ) : (
             <button
@@ -222,26 +230,35 @@ export const MentalHealthModule: React.FC = () => {
               className="px-8 py-3.5 rounded-2xl bg-rose-600 text-white font-extrabold text-sm hover:bg-rose-700 transition shadow-lg flex items-center gap-2"
             >
               <Pause className="w-5 h-5" />
-              <span>إيقاف المؤقت ({totalCycles} دورات مكتملة)</span>
+              <span>
+                {tx(`إيقاف المؤقت (${totalCycles} دورات مكتملة)`, `Stop Timer (${totalCycles} cycles completed)`)}
+              </span>
             </button>
           )}
         </div>
-
       </div>
 
       {/* Mental Health Assessments Cards */}
       <div className="space-y-4">
-        <h3 className="font-extrabold text-lg text-slate-900 dark:text-white">مقاييس الفحص الذاتي والدعم النفسي</h3>
+        <h3 className="font-extrabold text-lg text-slate-900 dark:text-white">
+          {tx('مقاييس الفحص الذاتي والدعم النفسي', 'Self-Check Scales & Psychological Support')}
+        </h3>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          
           <div className="p-5 rounded-3xl bg-white dark:bg-[#122625] border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
             <div className="w-10 h-10 rounded-2xl bg-[#0F5C5A]/10 text-[#0F5C5A] dark:text-[#C89B3C] flex items-center justify-center font-bold">
               <Activity className="w-5 h-5" />
             </div>
-            <h4 className="font-bold text-sm text-slate-900 dark:text-white">مقياس الاحتراق النفسي والأسري</h4>
-            <p className="text-xs text-slate-500 leading-relaxed">تقييم مستوى الإجهاد العاطفي الناتج عن أعباء الرعاية والمسؤوليات اليومية.</p>
+            <h4 className="font-bold text-sm text-slate-900 dark:text-white">
+              {tx('مقياس الاحتراق النفسي والأسري', 'Family Burnout Assessment')}
+            </h4>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              {tx(
+                'تقييم مستوى الإجهاد العاطفي الناتج عن أعباء الرعاية والمسؤوليات اليومية.',
+                'Evaluate emotional exhaustion caused by caregiving load and daily household responsibilities.'
+              )}
+            </p>
             <button className="text-xs font-bold text-[#0F5C5A] dark:text-[#C89B3C] flex items-center gap-1 hover:underline pt-2">
-              <span>بدء التقييم المكون من 6 أسئلة</span> ←
+              <span>{tx('بدء التقييم المكون من 6 أسئلة', 'Start 6-Question Check')}</span> {isAr ? '←' : '→'}
             </button>
           </div>
 
@@ -249,10 +266,17 @@ export const MentalHealthModule: React.FC = () => {
             <div className="w-10 h-10 rounded-2xl bg-[#0F5C5A]/10 text-[#0F5C5A] dark:text-[#C89B3C] flex items-center justify-center font-bold">
               <ShieldCheck className="w-5 h-5" />
             </div>
-            <h4 className="font-bold text-sm text-slate-900 dark:text-white">مقياس إدارة القلق والضغوط</h4>
-            <p className="text-xs text-slate-500 leading-relaxed">قياس قدرتك على امتصاص الصدمات والمواقف المفاجئة بحكمة ومرونة.</p>
+            <h4 className="font-bold text-sm text-slate-900 dark:text-white">
+              {tx('مقياس إدارة القلق والضغوط', 'Anxiety & Stress Management Scale')}
+            </h4>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              {tx(
+                'قياس قدرتك على امتصاص الصدمات والمواقف المفاجئة بحكمة ومرونة.',
+                'Measure your resilience and ability to navigate sudden challenges calmly.'
+              )}
+            </p>
             <button className="text-xs font-bold text-[#0F5C5A] dark:text-[#C89B3C] flex items-center gap-1 hover:underline pt-2">
-              <span>بدء التقييم المكون من 5 أسئلة</span> ←
+              <span>{tx('بدء التقييم المكون من 5 أسئلة', 'Start 5-Question Check')}</span> {isAr ? '←' : '→'}
             </button>
           </div>
 
@@ -260,16 +284,21 @@ export const MentalHealthModule: React.FC = () => {
             <div className="w-10 h-10 rounded-2xl bg-[#0F5C5A]/10 text-[#0F5C5A] dark:text-[#C89B3C] flex items-center justify-center font-bold">
               <Sparkles className="w-5 h-5" />
             </div>
-            <h4 className="font-bold text-sm text-slate-900 dark:text-white">مقياس الذكاء العاطفي الأسري</h4>
-            <p className="text-xs text-slate-500 leading-relaxed">فهم مشاعر الآخرين واستثمار العاطفة الإيجابية لتعميق الترابط البيتي.</p>
+            <h4 className="font-bold text-sm text-slate-900 dark:text-white">
+              {tx('مقياس الذكاء العاطفي الأسري', 'Family Emotional Intelligence Scale')}
+            </h4>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              {tx(
+                'فهم مشاعر الآخرين واستثمار العاطفة الإيجابية لتعميق الترابط البيتي.',
+                "Understand loved ones' feelings and channel positive empathy to deepen household bonding."
+              )}
+            </p>
             <button className="text-xs font-bold text-[#0F5C5A] dark:text-[#C89B3C] flex items-center gap-1 hover:underline pt-2">
-              <span>بدء التقييم المكون من 8 أسئلة</span> ←
+              <span>{tx('بدء التقييم المكون من 8 أسئلة', 'Start 8-Question Check')}</span> {isAr ? '←' : '→'}
             </button>
           </div>
-
         </div>
       </div>
-
     </div>
   );
 };

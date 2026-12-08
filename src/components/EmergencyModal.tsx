@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Phone, X, ShieldAlert, Heart, Mic, Send, Zap, Clock, CheckCircle2 } from 'lucide-react';
+import { Phone, X, Zap, CheckCircle2 } from 'lucide-react';
 import { MOCK_CONSULTANTS } from '../data/mockData';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface EmergencyModalProps {
   onClose: () => void;
@@ -8,16 +9,20 @@ interface EmergencyModalProps {
 }
 
 export function EmergencyModal({ onClose, onBookEmergencyConsultant }: EmergencyModalProps) {
+  const { tx } = useLanguage();
   const [messages, setMessages] = useState<Array<{ sender: 'anis' | 'user'; text: string }>>([
     {
       sender: 'anis',
-      text: 'أهلاً بك. أنا أنيس، وأنا معك الآن فوراً. أرجوك خذ نفساً عميقاً هادئاً. مهما كان حجم الانفعال أو المشكلة الزوجية/الأسرية القائمة، نحن هنا لاحتوائك بسلام وسرية تامة.'
+      text: tx(
+        'أهلاً بك. أنا مستشارك الذكي، وأنا معك الآن فوراً. أرجوك خذ نفساً عميقاً هادئاً. مهما كان حجم الانفعال أو المشكلة الزوجية/الأسرية القائمة، نحن هنا لاحتوائك بسلام وسرية تامة.',
+        'Welcome. I am Your Smart Advisor, right here with you. Please take a slow, deep breath. No matter how intense the family or marital conflict feels right now, we are here to support you calmly and privately.'
+      )
     }
   ]);
   const [input, setInput] = useState('');
   const [isBooked, setIsBooked] = useState(false);
 
-  const emergencyConsultant = MOCK_CONSULTANTS[0]; // أ. روض - طوارئ
+  const emergencyConsultant = MOCK_CONSULTANTS[0];
 
   const handleSend = () => {
     if (!input.trim()) return;
@@ -30,14 +35,17 @@ export function EmergencyModal({ onClose, onBookEmergencyConsultant }: Emergency
         ...prev,
         {
           sender: 'anis',
-          text: 'أفهم مشاعرك تماماً وتأثرك الشديد في هذه اللحظة. أول خطوة لحماية نفسك وأسرتك الآن هي التوقف عن أي نقاش مشدود لدقائق، وشرب القليل من الماء. إذا كنت تود حجز مكالمة صوتية طارئة ومباشرة فوراً مع استشاري معتمد، انقر على زر الطوارئ بالأسفل.'
+          text: tx(
+            'أفهم مشاعرك تماماً وتأثرك الشديد في هذه اللحظة. أول خطوة لحماية نفسك وأسرتك الآن هي التوقف عن أي نقاش مشدود لدقائق، وشرب القليل من الماء. إذا كنت تود حجز مكالمة صوتية طارئة ومباشرة فوراً مع استشاري معتمد، انقر على زر الطوارئ بالأسفل.',
+            'I hear how overwhelming this moment feels. Your first protective step is pausing any heated discussion for a few minutes and drinking some water. If you would like an immediate voice consultation with a certified specialist, click the urgent call button below.'
+          )
         }
       ]);
     }, 1000);
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4 dir-rtl">
+    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
       <div className="w-full max-w-xl bg-white dark:bg-[#122625] rounded-3xl border-2 border-amber-500 shadow-2xl overflow-hidden relative flex flex-col max-h-[90vh]">
         
         {/* Top Emergency Header */}
@@ -47,8 +55,12 @@ export function EmergencyModal({ onClose, onBookEmergencyConsultant }: Emergency
               <Zap className="w-6 h-6 text-yellow-200 animate-pulse" />
             </div>
             <div>
-              <h3 className="font-black text-base">غرفة الدعم العاجل والطوارئ الأسرية</h3>
-              <p className="text-[11px] text-amber-100 font-medium">استجابة فورية • احتواء عاطفي • سرية مشفرة</p>
+              <h3 className="font-black text-base">
+                {tx('غرفة الدعم العاجل والطوارئ الأسرية', 'Urgent Support & Family Emergency Room')}
+              </h3>
+              <p className="text-[11px] text-amber-100 font-medium">
+                {tx('استجابة فورية • احتواء عاطفي • سرية مشفرة', 'Immediate response • Emotional grounding • Encrypted privacy')}
+              </p>
             </div>
           </div>
 
@@ -60,15 +72,15 @@ export function EmergencyModal({ onClose, onBookEmergencyConsultant }: Emergency
           </button>
         </div>
 
-        {/* Emergency Anees Chat Body */}
-        <div className="p-4 flex-1 overflow-y-auto space-y-3 bg-[#F8F7F3] dark:bg-slate-900/60 min-h-[250px]">
+        {/* Emergency Smart Advisor Chat Body */}
+        <div className="p-4 flex-1 overflow-y-auto space-y-3 bg-[#F8F7F3] dark:bg-slate-900/60 min-h-[250px] flex flex-col">
           {messages.map((m, idx) => (
             <div
               key={idx}
               className={`p-3.5 rounded-2xl text-xs sm:text-sm leading-relaxed max-w-[85%] ${
                 m.sender === 'user'
-                  ? 'bg-[#0F5C5A] text-white self-end mr-auto rounded-tl-none'
-                  : 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-tr-none shadow-sm'
+                  ? 'bg-[#0F5C5A] text-white self-end'
+                  : 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 self-start shadow-sm'
               }`}
             >
               {m.text}
@@ -87,7 +99,9 @@ export function EmergencyModal({ onClose, onBookEmergencyConsultant }: Emergency
               />
               <div>
                 <h4 className="font-black text-xs text-slate-900 dark:text-white">{emergencyConsultant.name}</h4>
-                <p className="text-[10px] text-slate-500">استشارية طوارئ زوجية ونفسية مباشرة</p>
+                <p className="text-[10px] text-slate-500">
+                  {tx('استشارية طوارئ زوجية ونفسية مباشرة', 'Urgent Marital & Psychological Counselor')}
+                </p>
               </div>
             </div>
 
@@ -100,12 +114,12 @@ export function EmergencyModal({ onClose, onBookEmergencyConsultant }: Emergency
                 className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-600 to-rose-600 text-white font-black text-xs shadow-md hover:scale-105 transition flex items-center gap-1.5"
               >
                 <Phone className="w-3.5 h-3.5" />
-                <span>اتصال صوته طارئ فوراً</span>
+                <span>{tx('اتصال صوتي طارئ فوراً', 'Urgent Voice Call Now')}</span>
               </button>
             ) : (
               <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-600 bg-emerald-100 px-3 py-1.5 rounded-xl">
                 <CheckCircle2 className="w-4 h-4" />
-                <span>تم تجهيز القاعة الصوتية!</span>
+                <span>{tx('تم تجهيز القاعة الصوتية!', 'Audio room ready!')}</span>
               </div>
             )}
           </div>
@@ -118,14 +132,14 @@ export function EmergencyModal({ onClose, onBookEmergencyConsultant }: Emergency
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-            placeholder="تحدث لأنيس عن الوضع الطارئ الآن..."
+            placeholder={tx('تحدث لمستشارك الذكي عن الوضع الطارئ الآن...', 'Tell Your Smart Advisor about the urgent situation...')}
             className="flex-1 bg-slate-50 dark:bg-slate-800 px-3 py-2 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none"
           />
           <button
             onClick={handleSend}
             className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs"
           >
-            إرسال
+            {tx('إرسال', 'Send')}
           </button>
         </div>
 

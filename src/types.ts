@@ -23,7 +23,7 @@ export type ActiveTab =
   | 'monetization';
 
 export type UserRole = 'user' | 'consultant' | 'admin';
-export type SubscriptionTier = 'free' | 'plus' | 'premium' | 'vip';
+export type SubscriptionTier = 'free' | 'plus' | 'vip';
 
 export interface User {
   id: string;
@@ -33,6 +33,9 @@ export interface User {
   avatar: string;
   role: UserRole;
   subscription: SubscriptionTier;
+  subscriptionExpiresAt?: string | null;
+  dailyAiRemaining?: number | null;
+  isAuthenticated?: boolean;
   familyMembers: FamilyMember[];
   savedArticles: string[];
   enrolledCourses: string[];

@@ -1,5 +1,8 @@
 import React, { useState } from 'react';
-import { Smartphone, QrCode, Copy, Check, Share2, ExternalLink, X, Apple, Chrome } from 'lucide-react';
+import { Smartphone, Copy, Check, X, Apple, Chrome } from 'lucide-react';
+import { MITHAQ_POSTER_SRC } from './BrandLogo';
+import { PWAInstallButton } from './PWAInstallButton';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface MobileAccessModalProps {
   isOpen: boolean;
@@ -7,8 +10,12 @@ interface MobileAccessModalProps {
 }
 
 export const MobileAccessModal: React.FC<MobileAccessModalProps> = ({ isOpen, onClose }) => {
+  const { tx } = useLanguage();
   const [copied, setCopied] = useState(false);
-  const appUrl = "https://ais-pre-sm7ztqbxjobfb26xwhavgw-886448666323.europe-west2.run.app";
+  const appUrl =
+    typeof window !== 'undefined' && window.location.origin
+      ? window.location.origin
+      : 'https://ais-pre-sm7ztqbxjobfb26xwhavgw-886448666323.europe-west2.run.app';
   const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(appUrl)}`;
 
   if (!isOpen) return null;
@@ -20,7 +27,7 @@ export const MobileAccessModal: React.FC<MobileAccessModalProps> = ({ isOpen, on
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 dir-rtl animate-in fade-in">
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
       <div className="bg-white dark:bg-[#0B1A19] rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-5 max-h-[90vh] overflow-y-auto animate-in zoom-in-95">
         
         {/* HEADER */}
@@ -30,8 +37,12 @@ export const MobileAccessModal: React.FC<MobileAccessModalProps> = ({ isOpen, on
               <Smartphone className="w-5 h-5 text-[#0F5C5A] dark:text-[#C89B3C]" />
             </div>
             <div>
-              <h3 className="font-extrabold text-slate-900 dark:text-white text-base">طرق فتح التطبيق عبر الهاتف الذكي</h3>
-              <p className="text-[11px] text-slate-500">افتح منصة ميثاق مباشرة على الأيفون والأندرويد</p>
+              <h3 className="font-extrabold text-slate-900 dark:text-white text-base">
+                {tx('طرق فتح التطبيق عبر الهاتف الذكي', 'Open Mithaq on Your Phone')}
+              </h3>
+              <p className="text-[11px] text-slate-500">
+                {tx('افتح منصة ميثاق مباشرة على الأيفون والأندرويد', 'Open Mithaq directly on iOS & Android')}
+              </p>
             </div>
           </div>
           <button
@@ -42,36 +53,50 @@ export const MobileAccessModal: React.FC<MobileAccessModalProps> = ({ isOpen, on
           </button>
         </div>
 
-        {/* QR CODE DISPLAY */}
+        {/* QR CODE & MOBILE SPLASH PREVIEW */}
         <div className="text-center space-y-3 bg-slate-50 dark:bg-white/5 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
           <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-            1. وجه كاميرا جوالك نحو رمز الـ QR أدناه للفتح الفوري:
+            {tx('1. وجه كاميرا جوالك نحو رمز الـ QR أدناه للفتح الفوري:', '1. Scan the QR code below with your phone camera:')}
           </span>
-          
-          <div className="inline-block p-3 bg-white rounded-2xl shadow-md border border-slate-200">
-            <img 
-              src={qrCodeUrl} 
-              alt="QR Code منصة ميثاق" 
-              className="w-44 h-44 mx-auto object-contain rounded-xl"
-            />
+
+          <div className="flex items-center justify-center gap-3">
+            <div className="inline-block p-2.5 bg-white rounded-2xl shadow-md border border-slate-200">
+              <img
+                src={qrCodeUrl}
+                alt={tx('QR Code منصة ميثاق', 'Mithaq QR Code')}
+                className="w-36 h-36 object-contain rounded-xl"
+              />
+            </div>
+            <div className="w-24 rounded-2xl overflow-hidden shadow-md border border-[#C89B3C]/40 bg-[#0A4241] shrink-0">
+              <img
+                src={MITHAQ_POSTER_SRC}
+                alt={tx('واجهة تطبيق ميثاق على الجوال', 'Mithaq Mobile Poster')}
+                referrerPolicy="no-referrer"
+                className="w-full h-40 object-cover block"
+              />
+            </div>
           </div>
 
           <p className="text-[11px] text-slate-500 font-medium">
-            يعمل مباشرة مع كاميرا الآيفون والأندرويد دون الحاجة لتنزيل تطبيقات إضافية.
+            {tx(
+              'يعمل مباشرة مع كاميرا الآيفون والأندرويد دون الحاجة لتنزيل تطبيقات إضافية.',
+              'Works directly with iPhone and Android cameras with no extra store download required.'
+            )}
           </p>
         </div>
 
         {/* DIRECT LINK COPY */}
         <div className="space-y-2">
           <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-            2. أو انسخ الرابط المباشر وأرسله لجوالك:
+            {tx('2. أو انسخ الرابط المباشر وأرسله لجوالك:', '2. Or copy the direct link to your phone:')}
           </span>
           <div className="flex items-center gap-2">
             <input
               type="text"
               readOnly
+              dir="ltr"
               value={appUrl}
-              className="w-full bg-slate-100 dark:bg-slate-900 px-3 py-2.5 rounded-xl text-xs font-mono text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-800 text-left dir-ltr"
+              className="w-full bg-slate-100 dark:bg-slate-900 px-3 py-2.5 rounded-xl text-xs font-mono text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-800 text-left"
             />
             <button
               onClick={handleCopy}
@@ -80,22 +105,25 @@ export const MobileAccessModal: React.FC<MobileAccessModalProps> = ({ isOpen, on
               {copied ? (
                 <>
                   <Check className="w-4 h-4 text-emerald-300" />
-                  <span>تم النسخ!</span>
+                  <span>{tx('تم النسخ!', 'Copied!')}</span>
                 </>
               ) : (
                 <>
                   <Copy className="w-4 h-4" />
-                  <span>نسخ</span>
+                  <span>{tx('نسخ', 'Copy')}</span>
                 </>
               )}
             </button>
           </div>
         </div>
 
+        {/* IN-APP DIRECT INSTALL BUTTON (WHEN ON MOBILE/CHROME/IOS) */}
+        <PWAInstallButton variant="modal" onInstalled={onClose} />
+
         {/* INSTALL AS PWA ON MOBILE */}
         <div className="space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800">
           <span className="text-xs font-bold text-slate-900 dark:text-white block">
-            3. كيفية تثبيت التطبيق على شاشة الجوال كأيقونة تطبيق مستقلة:
+            {tx('3. كيفية تثبيت التطبيق على شاشة الجوال كأيقونة تطبيق مستقلة:', '3. How to install as a standalone Home Screen app:')}
           </span>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
@@ -103,10 +131,13 @@ export const MobileAccessModal: React.FC<MobileAccessModalProps> = ({ isOpen, on
             <div className="p-3 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-slate-800 space-y-1">
               <div className="flex items-center gap-1.5 font-bold text-[#0F5C5A] dark:text-[#C89B3C]">
                 <Apple className="w-4 h-4" />
-                <span>أجهزة آيفون (iOS):</span>
+                <span>{tx('أجهزة آيفون (iOS):', 'iPhone (iOS):')}</span>
               </div>
               <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
-                افتح الرابط في متصفح <b>Safari</b> 👈 اضغط زر <b>المشاركة (Share)</b> 👈 اختر <b>"إضافة إلى الشاشة الرئيسية Add to Home Screen"</b>.
+                {tx(
+                  'افتح الرابط في متصفح Safari 👈 اضغط زر المشاركة (Share) 👈 اختر "إضافة إلى الشاشة الرئيسية Add to Home Screen".',
+                  'Open in Safari → tap Share → choose "Add to Home Screen".'
+                )}
               </p>
             </div>
 
@@ -114,10 +145,13 @@ export const MobileAccessModal: React.FC<MobileAccessModalProps> = ({ isOpen, on
             <div className="p-3 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-slate-800 space-y-1">
               <div className="flex items-center gap-1.5 font-bold text-emerald-600">
                 <Chrome className="w-4 h-4" />
-                <span>أجهزة أندرويد (Android):</span>
+                <span>{tx('أجهزة أندرويد (Android):', 'Android:')}</span>
               </div>
               <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
-                افتح الرابط في <b>Chrome</b> 👈 اضغط القائمة (⋮) 👈 اختر <b>"تثبيت التطبيق Install App"</b> أو "الإضافة للشاشة الرئيسية".
+                {tx(
+                  'افتح الرابط في Chrome 👈 اضغط القائمة (⋮) 👈 اختر "تثبيت التطبيق Install App" أو "الإضافة للشاشة الرئيسية".',
+                  'Open in Chrome → tap menu (⋮) → tap "Install App" or "Add to Home Screen".'
+                )}
               </p>
             </div>
           </div>
@@ -127,7 +161,7 @@ export const MobileAccessModal: React.FC<MobileAccessModalProps> = ({ isOpen, on
           onClick={onClose}
           className="w-full py-3 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold text-xs hover:bg-slate-200 transition"
         >
-          إغلاق
+          {tx('إغلاق', 'Close')}
         </button>
 
       </div>

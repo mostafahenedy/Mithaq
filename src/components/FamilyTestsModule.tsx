@@ -1,33 +1,54 @@
 import React, { useState } from 'react';
-import { 
-  Heart, 
-  Compass, 
-  Users, 
-  Sparkles, 
-  CheckCircle2, 
-  ArrowLeft, 
-  Printer, 
-  Download, 
-  Award, 
-  FileText,
-  RotateCcw
+import {
+  Heart,
+  Compass,
+  Users,
+  Sparkles,
+  CheckCircle2,
+  ArrowLeft,
+  ArrowRight,
+  Printer,
+  Award,
 } from 'lucide-react';
-import { FamilyTest, TestQuestion, User } from '../types';
+import { FamilyTest, User } from '../types';
 import { MOCK_TESTS } from '../data/mockData';
+import { useLanguage } from '../contexts/LanguageContext';
+import { apiFetch } from '../utils/authToken';
 
 interface FamilyTestsModuleProps {
   user: User;
 }
 
-export const FamilyTestsModule: React.FC<FamilyTestsModuleProps> = ({ user }) => {
+const EN_TEST_TITLES: Record<string, { title: string; desc: string }> = {
+  'test-love-languages': {
+    title: 'Five Love Languages Assessment',
+    desc: 'Discover how you and your partner express and receive affection most deeply.',
+  },
+  'test-marriage-compatibility': {
+    title: 'Marital Compatibility & Dialogue Index',
+    desc: 'Measure harmony across financial values, emotional communication, and life vision.',
+  },
+  'test-parenting-style': {
+    title: 'Parenting Style Diagnostic',
+    desc: 'Identify your everyday parenting approach and learn balanced warm-firmness strategies.',
+  },
+};
+
+export const FamilyTestsModule: React.FC<FamilyTestsModuleProps> = ({ user: _user }) => {
+  const { lang, isAr, tx } = useLanguage();
   const [activeTest, setActiveTest] = useState<FamilyTest | null>(null);
   const [currentQuestionIdx, setCurrentQuestionIdx] = useState(0);
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [reportResult, setReportResult] = useState<any>(null);
   const [loadingReport, setLoadingReport] = useState(false);
 
+  const getTestTitle = (test: FamilyTest) =>
+    isAr ? test.titleAr : EN_TEST_TITLES[test.id]?.title || test.titleAr;
+  const getTestDesc = (test: FamilyTest) =>
+    isAr ? test.description : EN_TEST_TITLES[test.id]?.desc || test.description;
+
   const handleSelectOption = (questionId: number, score: number) => {
-    setAnswers(prev => ({ ...prev, [questionId]: score }));
+    setAnswers((prev) => ({ ...prev, [questionId]: score }));
   };
 
   const handleNextQuestion = () => {
@@ -35,7 +56,6 @@ export const FamilyTestsModule: React.FC<FamilyTestsModuleProps> = ({ user }) =>
     if (currentQuestionIdx < activeTest.questions.length - 1) {
       setCurrentQuestionIdx(currentQuestionIdx + 1);
     } else {
-      // Calculate score and trigger AI analysis
       finishTestAndAnalyze();
     }
   };
@@ -46,38 +66,48 @@ export const FamilyTestsModule: React.FC<FamilyTestsModuleProps> = ({ user }) =>
 
     const totalScore = Object.values(answers).reduce((a: number, b: number) => a + b, 0);
     const maxScore = activeTest.questions.length * 25;
+    const displayTitle = getTestTitle(activeTest);
 
     try {
-      const res = await fetch('/api/ai/analyze-assessment', {
+      const res = await apiFetch('/api/ai/analyze-assessment', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          testTitle: activeTest.titleAr,
+          testTitle: displayTitle,
           answers,
           score: totalScore,
-          maxScore
-        })
+          maxScore,
+          lang,
+        }),
       });
 
       const data = await res.json();
       setReportResult({
-        title: activeTest.titleAr,
+        title: displayTitle,
         score: totalScore,
         maxScore,
-        analysis: data.report
+        analysis: data.report,
       });
     } catch (err) {
       console.error(err);
       setReportResult({
-        title: activeTest.titleAr,
+        title: displayTitle,
         score: totalScore,
         maxScore,
-        analysis: {
-          overallAssessment: 'أظهرت نتائج التقييم مستوى ممتازاً من الحرص والوعي العالي بجودة الحياة الأسرية.',
-          strengths: ['الرغبة في الحوار البناء', 'مرونة التعامل مع الضغوط'],
-          growthAreas: ['تخصيص أوقات هادئة دورية للحديث'],
-          recommendations: ['متابعة دورات ميثاق الأكاديمية والاستفادة من جلسات أنيس اليومية']
-        }
+        analysis: isAr
+          ? {
+              overallAssessment: 'أظهرت نتائج التقييم مستوى ممتازاً من الحرص والوعي العالي بجودة الحياة الأسرية.',
+              strengths: ['الرغبة في الحوار البناء', 'مرونة التعامل مع الضغوط'],
+              growthAreas: ['تخصيص أوقات هادئة دورية للحديث'],
+              recommendations: ['متابعة دورات ميثاق الأكاديمية والاستفادة من جلسات مستشارك الذكي اليومية'],
+            }
+          : {
+              overallAssessment:
+                'Your assessment results show strong dedication and high awareness toward family quality of life.',
+              strengths: ['Commitment to constructive dialogue', 'Resilience under everyday stress'],
+              growthAreas: ['Scheduling regular calm conversations'],
+              recommendations: ['Explore Mithaq Academy courses and daily guidance with Your Smart Advisor'],
+            },
       });
     } finally {
       setLoadingReport(false);
@@ -93,16 +123,20 @@ export const FamilyTestsModule: React.FC<FamilyTestsModuleProps> = ({ user }) =>
 
   return (
     <div className="space-y-8">
-      
       {/* Header Banner */}
       <div className="bg-[#0F5C5A] text-white rounded-3xl p-6 sm:p-8 shadow-lg relative overflow-hidden">
         <div className="max-w-2xl relative z-10 space-y-2">
           <span className="text-[11px] bg-[#C89B3C] text-slate-900 font-extrabold px-3 py-1 rounded-full">
-            المقاييس والاختبارات الأسرية
+            {tx('المقاييس والاختبارات الأسرية', 'Family Diagnostics & Assessments')}
           </span>
-          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">اختبارات ميثاق العلمية والتشخيص الذاتي</h2>
+          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+            {tx('اختبارات ميثاق العلمية والتشخيص الذاتي', 'Mithaq Scientific Family Assessments')}
+          </h2>
           <p className="text-emerald-100 text-xs sm:text-sm leading-relaxed">
-            اكتشف لغات الحب، نمط التوافق الزوجي، والنمط التربوي من خلال أسئلة علمية دقيقة تصدر لك تقريراً تفصيلياً موثقاً بالذكاء الاصطناعي.
+            {tx(
+              'اكتشف لغات الحب، نمط التوافق الزوجي، والنمط التربوي من خلال أسئلة علمية دقيقة تصدر لك تقريراً تفصيلياً موثقاً بالذكاء الاصطناعي.',
+              'Discover your love languages, marital compatibility, and parenting style through structured questions and an AI-powered diagnostic report.'
+            )}
           </p>
         </div>
       </div>
@@ -122,12 +156,18 @@ export const FamilyTestsModule: React.FC<FamilyTestsModuleProps> = ({ user }) =>
                   {test.category === 'parenting-style' && <Users className="w-6 h-6" />}
                 </div>
 
-                <h3 className="font-extrabold text-base text-slate-900 dark:text-white">{test.titleAr}</h3>
-                <p className="text-xs text-slate-500 leading-relaxed">{test.description}</p>
-                <div className="flex items-center gap-3 text-[11px] text-slate-400 font-semibold pt-1">
-                  <span>⏱ {test.timeMinutes} دقائق</span>
-                  <span>• {test.questionsCount} أسئلة</span>
-                  <span>• تقرير أخصائي شامل</span>
+                <h3 className="font-extrabold text-base text-slate-900 dark:text-white">
+                  {getTestTitle(test)}
+                </h3>
+                <p className="text-xs text-slate-500 leading-relaxed">{getTestDesc(test)}</p>
+                <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-400 font-semibold pt-1">
+                  <span>
+                    ⏱ {test.timeMinutes} {tx('دقائق', 'min')}
+                  </span>
+                  <span>
+                    • {test.questionsCount} {tx('أسئلة', 'questions')}
+                  </span>
+                  <span>• {tx('تقرير أخصائي شامل', 'AI Specialist Report')}</span>
                 </div>
               </div>
 
@@ -140,7 +180,7 @@ export const FamilyTestsModule: React.FC<FamilyTestsModuleProps> = ({ user }) =>
                 className="w-full py-3 rounded-2xl bg-[#0F5C5A] text-white font-extrabold text-xs hover:bg-[#157A77] transition shadow-md flex items-center justify-center gap-2"
               >
                 <Sparkles className="w-4 h-4 text-[#C89B3C]" />
-                <span>بدء الاختبار الآن</span>
+                <span>{tx('بدء الاختبار الآن', 'Start Assessment')}</span>
               </button>
             </div>
           ))}
@@ -150,20 +190,23 @@ export const FamilyTestsModule: React.FC<FamilyTestsModuleProps> = ({ user }) =>
       {/* Active Quiz Runner */}
       {activeTest && !reportResult && (
         <div className="bg-white dark:bg-[#122625] rounded-3xl p-6 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-lg space-y-6 max-w-2xl mx-auto">
-          
           <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
             <div>
               <span className="text-[10px] text-[#0F5C5A] dark:text-[#C89B3C] font-bold block">
-                السؤال {currentQuestionIdx + 1} من {activeTest.questions.length}
+                {tx(
+                  `السؤال ${currentQuestionIdx + 1} من ${activeTest.questions.length}`,
+                  `Question ${currentQuestionIdx + 1} of ${activeTest.questions.length}`
+                )}
               </span>
-              <h3 className="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white">{activeTest.titleAr}</h3>
+              <h3 className="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white">
+                {getTestTitle(activeTest)}
+              </h3>
             </div>
             <button onClick={handleResetTest} className="text-xs text-slate-400 hover:text-slate-600 font-bold">
-              إلغاء الاختبار
+              {tx('إلغاء الاختبار', 'Cancel Test')}
             </button>
           </div>
 
-          {/* Question & Options */}
           {activeTest.questions[currentQuestionIdx] && (
             <div className="space-y-4">
               <h4 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white leading-relaxed">
@@ -178,7 +221,7 @@ export const FamilyTestsModule: React.FC<FamilyTestsModuleProps> = ({ user }) =>
                     <button
                       key={idx}
                       onClick={() => handleSelectOption(questionId, opt.score)}
-                      className={`w-full p-4 rounded-2xl text-right text-xs font-bold transition flex items-center justify-between border ${
+                      className={`w-full p-4 rounded-2xl text-start text-xs font-bold transition flex items-center justify-between border ${
                         isSelected
                           ? 'bg-[#0F5C5A] text-white border-[#0F5C5A] shadow-md'
                           : 'bg-slate-50 dark:bg-white/5 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-800 hover:border-[#0F5C5A]'
@@ -199,7 +242,7 @@ export const FamilyTestsModule: React.FC<FamilyTestsModuleProps> = ({ user }) =>
               disabled={currentQuestionIdx === 0}
               className="px-4 py-2 rounded-xl text-xs font-bold text-slate-500 disabled:opacity-30"
             >
-              السابق
+              {tx('السابق', 'Previous')}
             </button>
 
             <button
@@ -208,31 +251,39 @@ export const FamilyTestsModule: React.FC<FamilyTestsModuleProps> = ({ user }) =>
               className="px-6 py-2.5 rounded-2xl bg-[#0F5C5A] text-white text-xs font-extrabold hover:bg-[#157A77] disabled:opacity-50 transition flex items-center gap-2 shadow-md"
             >
               {loadingReport ? (
-                <span>جاري تحليل التقرير بالذكاء الاصطناعي...</span>
+                <span>{tx('جاري تحليل التقرير بالذكاء الاصطناعي...', 'Generating AI diagnostic report...')}</span>
               ) : (
                 <>
-                  <span>{currentQuestionIdx === activeTest.questions.length - 1 ? 'إنهاء واستخراج التقرير' : 'السؤال التالي'}</span>
-                  <ArrowLeft className="w-4 h-4 text-[#C89B3C]" />
+                  <span>
+                    {currentQuestionIdx === activeTest.questions.length - 1
+                      ? tx('إنهاء واستخراج التقرير', 'Finish & View Report')
+                      : tx('السؤال التالي', 'Next Question')}
+                  </span>
+                  {isAr ? (
+                    <ArrowLeft className="w-4 h-4 text-[#C89B3C]" />
+                  ) : (
+                    <ArrowRight className="w-4 h-4 text-[#C89B3C]" />
+                  )}
                 </>
               )}
             </button>
           </div>
-
         </div>
       )}
 
       {/* Generated Report View Card */}
       {reportResult && (
         <div className="bg-white dark:bg-[#122625] rounded-3xl p-6 sm:p-8 border-2 border-[#C89B3C]/40 shadow-xl space-y-6 max-w-3xl mx-auto">
-          
-          <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
             <div className="flex items-center gap-3">
               <div className="w-12 h-12 rounded-2xl bg-[#0F5C5A] text-[#C89B3C] font-black text-2xl flex items-center justify-center shadow-md">
-                م
+                {tx('م', 'M')}
               </div>
               <div>
                 <h3 className="font-extrabold text-lg text-slate-900 dark:text-white">{reportResult.title}</h3>
-                <p className="text-xs text-slate-500">تقرير تشخيصي صادر من منصة ميثاق الأسرية الرقمية</p>
+                <p className="text-xs text-slate-500">
+                  {tx('تقرير تشخيصي صادر من منصة ميثاق الأسرية الرقمية', 'Diagnostic report issued by Mithaq Digital Family Platform')}
+                </p>
               </div>
             </div>
 
@@ -242,24 +293,31 @@ export const FamilyTestsModule: React.FC<FamilyTestsModuleProps> = ({ user }) =>
                 className="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 hover:bg-slate-200 transition"
               >
                 <Printer className="w-4 h-4 text-[#C89B3C]" />
-                <span>طباعة التقرير</span>
+                <span>{tx('طباعة التقرير', 'Print Report')}</span>
               </button>
             </div>
           </div>
 
-          {/* Overall Score Badge */}
           <div className="bg-gradient-to-r from-[#0F5C5A] to-[#157A77] text-white p-6 rounded-2xl flex items-center justify-between">
             <div>
-              <span className="text-xs text-emerald-200 font-bold">النتيجة الإجمالية المحققة:</span>
-              <h4 className="text-3xl font-black mt-1">{reportResult.score} <span className="text-sm font-normal text-slate-300">/ {reportResult.maxScore} درجة</span></h4>
+              <span className="text-xs text-emerald-200 font-bold">
+                {tx('النتيجة الإجمالية المحققة:', 'Total Assessment Score:')}
+              </span>
+              <h4 className="text-3xl font-black mt-1">
+                {reportResult.score}{' '}
+                <span className="text-sm font-normal text-slate-300">
+                  / {reportResult.maxScore} {tx('درجة', 'pts')}
+                </span>
+              </h4>
             </div>
             <Award className="w-12 h-12 text-[#C89B3C]" />
           </div>
 
-          {/* Analytical Sections */}
           <div className="space-y-4 text-xs sm:text-sm">
             <div className="p-4 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-slate-800 space-y-1">
-              <h5 className="font-bold text-[#0F5C5A] dark:text-[#C89B3C]">الملخص الشامل للحالة:</h5>
+              <h5 className="font-bold text-[#0F5C5A] dark:text-[#C89B3C]">
+                {tx('الملخص الشامل للحالة:', 'Overall Summary:')}
+              </h5>
               <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
                 {reportResult.analysis.overallAssessment}
               </p>
@@ -267,7 +325,9 @@ export const FamilyTestsModule: React.FC<FamilyTestsModuleProps> = ({ user }) =>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-500/20 space-y-2">
-                <h5 className="font-bold text-emerald-800 dark:text-emerald-300">نقاط القوة البارزة:</h5>
+                <h5 className="font-bold text-emerald-800 dark:text-emerald-300">
+                  {tx('نقاط القوة البارزة:', 'Key Strengths:')}
+                </h5>
                 <ul className="list-disc list-inside space-y-1 text-emerald-900 dark:text-emerald-200">
                   {reportResult.analysis.strengths?.map((s: string, idx: number) => (
                     <li key={idx}>{s}</li>
@@ -276,7 +336,9 @@ export const FamilyTestsModule: React.FC<FamilyTestsModuleProps> = ({ user }) =>
               </div>
 
               <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/20 border border-amber-500/20 space-y-2">
-                <h5 className="font-bold text-amber-800 dark:text-amber-300">التوصيات والخطوات التالية:</h5>
+                <h5 className="font-bold text-amber-800 dark:text-amber-300">
+                  {tx('التوصيات والخطوات التالية:', 'Recommendations & Next Steps:')}
+                </h5>
                 <ul className="list-disc list-inside space-y-1 text-amber-900 dark:text-amber-200">
                   {reportResult.analysis.recommendations?.map((r: string, idx: number) => (
                     <li key={idx}>{r}</li>
@@ -291,13 +353,11 @@ export const FamilyTestsModule: React.FC<FamilyTestsModuleProps> = ({ user }) =>
               onClick={handleResetTest}
               className="px-6 py-2.5 rounded-2xl bg-[#0F5C5A] text-white font-extrabold text-xs hover:bg-[#157A77] transition"
             >
-              إجراء اختبار آخر
+              {tx('إجراء اختبار آخر', 'Take Another Assessment')}
             </button>
           </div>
-
         </div>
       )}
-
     </div>
   );
 };
