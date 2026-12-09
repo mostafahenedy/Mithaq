@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Lock, Mail, User as UserIcon, Phone, ShieldCheck, LogIn, UserPlus, Sparkles, KeyRound, ArrowRight } from 'lucide-react';
+import { X, Lock, Mail, User as UserIcon, Phone, LogIn, UserPlus, KeyRound, ArrowRight } from 'lucide-react';
 import { User } from '../types';
 import { useLanguage } from '../contexts/LanguageContext';
 import { setAuthToken, formatApiError, apiFetch } from '../utils/authToken';
@@ -369,42 +369,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </button>
         </form>
 
-        {/* Quick Demo Access Section for Testing Roles */}
-        {mode === 'login' && (
-          <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
-            <span className="text-[11px] font-bold text-slate-500 flex items-center gap-1">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#C89B3C]" />
-              <span>{tx('دخول سريع لاختبار الصلاحيات (حسابات مسجلة في القاعدة):', 'Quick role sign-in for testing:')}</span>
-            </span>
-            <div className="grid grid-cols-3 gap-2">
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => submitLogin('user@mithaq.sa', 'Mithaq@2026')}
-                className="p-2 rounded-xl bg-slate-100 dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 border border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-700 dark:text-slate-200"
-              >
-                {tx('مستخدم (مجاني)', 'User (Free)')}
-              </button>
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => submitLogin('consultant@mithaq.sa', 'Expert@2026')}
-                className="p-2 rounded-xl bg-slate-100 dark:bg-slate-900 hover:bg-blue-50 dark:hover:bg-blue-950/40 border border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-700 dark:text-slate-200"
-              >
-                {tx('مستشار خبير', 'Consultant')}
-              </button>
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => submitLogin('admin@mithaq.sa', 'Admin@2026')}
-                className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-100 border border-[#C89B3C]/40 text-[11px] font-black text-amber-900 dark:text-[#C89B3C] flex items-center justify-center gap-1"
-              >
-                <Sparkles className="w-3 h-3" />
-                <span>{tx('مدير المنصة', 'Admin')}</span>
-              </button>
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );
