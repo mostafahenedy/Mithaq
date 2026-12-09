@@ -126,8 +126,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onStartApp }) => {
             </h3>
             <p className="text-xs text-slate-500 leading-relaxed">
               {tx(
-                'تمارين تنفس عميق مهدئة لامتصاص توتر الخلافات، ومقاييس فحص ذاتي علمية لتشخيص الأنماط الوجدانية.',
-                'Calming deep-breathing exercises to ease conflict tension, paired with structured relationship self-assessments.'
+                'تمارين تنفس عميق مهدئة لامتصاص توتر الخلافات، وتقييمات تأملية تساعدك على فهم الأنماط الوجدانية.',
+                'Calming deep-breathing exercises to ease conflict tension, paired with structured relationship reflection assessments.'
               )}
             </p>
           </div>
