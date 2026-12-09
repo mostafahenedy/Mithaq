@@ -216,7 +216,7 @@ export function initDatabase() {
   db.prepare("DELETE FROM payments WHERE id IN ('pay-seed-1', 'pay-seed-2', 'pay-seed-3')").run();
   db.prepare("DELETE FROM payouts WHERE id IN ('po-1', 'po-2', 'po-3', 'po-4')").run();
 
-  // Seed default accounts if empty
+  // Seed explicitly configured accounts only. Never ship credentials in source code.
   const userCount = db.prepare('SELECT COUNT(*) as cnt FROM users').get() as { cnt: number };
   if (userCount.cnt === 0) {
     const now = new Date().toISOString();
@@ -225,44 +225,46 @@ export function initDatabase() {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
-    insertUser.run(
-      'usr-1001',
-      'حساب مستخدم تجريبي',
-      'user@mithaq.sa',
-      '+20 100 000 0001',
-      hashPassword('Mithaq@2026'),
-      'user',
-      'free',
-      'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
-      14,
-      now
-    );
+    const configuredAccounts = [
+      {
+        id: 'usr-admin-configured',
+        name: process.env.ADMIN_NAME || 'إدارة منصة ميثاق',
+        email: process.env.ADMIN_EMAIL,
+        phone: process.env.ADMIN_PHONE || '',
+        password: process.env.ADMIN_PASSWORD,
+        role: 'admin',
+        subscription: 'vip',
+        avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
+        streakDays: 0
+      },
+      {
+        id: 'usr-consultant-configured',
+        name: process.env.CONSULTANT_NAME || 'مستشار ميثاق',
+        email: process.env.CONSULTANT_EMAIL,
+        phone: process.env.CONSULTANT_PHONE || '',
+        password: process.env.CONSULTANT_PASSWORD,
+        role: 'consultant',
+        subscription: 'plus',
+        avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&auto=format&fit=crop&q=80',
+        streakDays: 0
+      }
+    ] as const;
 
-    insertUser.run(
-      'usr-admin-1',
-      'إدارة منصة ميثاق',
-      'admin@mithaq.sa',
-      '+20 100 941 4260',
-      hashPassword('Admin@2026'),
-      'admin',
-      'vip',
-      'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
-      30,
-      now
-    );
-
-    insertUser.run(
-      'usr-cons-1',
-      'أ. روض (مستشارة)',
-      'consultant@mithaq.sa',
-      '+20 100 000 0002',
-      hashPassword('Expert@2026'),
-      'consultant',
-      'plus',
-      'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&auto=format&fit=crop&q=80',
-      21,
-      now
-    );
+    for (const account of configuredAccounts) {
+      if (!account.email || !account.password) continue;
+      insertUser.run(
+        account.id,
+        account.name,
+        account.email.trim().toLowerCase(),
+        account.phone,
+        hashPassword(account.password),
+        account.role,
+        account.subscription,
+        account.avatar,
+        account.streakDays,
+        now
+      );
+    }
   }
 
   // Seed pending consultant applications
@@ -283,5 +285,13 @@ export function getSessionSecret(): string {
     return process.env.SESSION_SECRET;
   }
   const row = db.prepare('SELECT value FROM settings WHERE key = ?').get('session_secret') as { value: string } | undefined;
-  return row?.value || 'mithaq-fallback-secret';
+  if (row?.value) return row.value;
+
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('SESSION_SECRET is not configured and no persisted session secret exists');
+  }
+
+  const generatedSecret = crypto.randomBytes(32).toString('hex');
+  db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run('session_secret', generatedSecret);
+  return generatedSecret;
 }

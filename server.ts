@@ -774,6 +774,12 @@ async function startServer() {
       // Real Moyasar Invoice API Integration
       if (cfg.provider === 'moyasar' && cfg.hasLiveKeys) {
         const authHeader = Buffer.from(`${cfg.secretKey}:`).toString('base64');
+        const moyasarCurrency = (process.env.MOYASAR_CURRENCY || 'EGP').trim().toUpperCase();
+        const rawMoyasarRate = Number(process.env.MOYASAR_EXCHANGE_RATE || '1');
+        const moyasarExchangeRate = Number.isFinite(rawMoyasarRate) && rawMoyasarRate > 0 ? rawMoyasarRate : 1;
+        const moyasarAmount = moyasarCurrency === 'EGP'
+          ? totalHalalas
+          : Math.round(totalHalalas * moyasarExchangeRate);
         const moyasarRes = await fetch('https://api.moyasar.com/v1/invoices', {
           method: 'POST',
           headers: {
@@ -781,8 +787,8 @@ async function startServer() {
             'Content-Type': 'application/json'
           },
           body: JSON.stringify({
-            amount: totalHalalas,
-            currency: 'SAR',
+            amount: moyasarAmount,
+            currency: moyasarCurrency,
             description,
             callback_url: `${appBaseUrl}/api/payments/webhook?paymentId=${encodeURIComponent(paymentId)}${webhookSecretParam}`,
             success_url: `${appBaseUrl}/?payment_verify=1&paymentId=${encodeURIComponent(paymentId)}`,
@@ -808,7 +814,7 @@ async function startServer() {
           provider: 'moyasar',
           paymentId,
           checkoutUrl: moyasarData.url,
-          summary: { subtotalSar, vatSar: vatHalalas / 100, totalSar: totalHalalas / 100 }
+          summary: { subtotalEgp: subtotalSar, vatEgp: vatHalalas / 100, totalEgp: totalHalalas / 100 }
         });
       }
 
@@ -862,7 +868,11 @@ async function startServer() {
         });
       }
 
-      // Sandbox Mode (when live gateway keys are not yet configured in environment)
+      // Sandbox mode is opt-in for local/staging testing and must never be an implicit production fallback.
+      if (process.env.ALLOW_SANDBOX_PAYMENTS !== 'true') {
+        return res.status(503).json({ error: 'بوابة الدفع غير مهيأة بعد. يرجى المحاولة لاحقاً.' });
+      }
+
       return res.json({
         mode: 'sandbox',
         provider: 'sandbox',
@@ -882,7 +892,7 @@ async function startServer() {
 
   app.post("/api/payments/sandbox-confirm", requireAuth, (req, res) => {
     const cfg = getPaymentProviderConfig();
-    if (cfg.hasLiveKeys) {
+    if (cfg.hasLiveKeys || process.env.ALLOW_SANDBOX_PAYMENTS !== 'true') {
       return res.status(403).json({ error: "التأكيد التجريبي معطل لأن بوابة الدفع الحية مفعلة" });
     }
     const user: DbUser = (req as any).authUser;
@@ -1068,6 +1078,12 @@ async function startServer() {
           return res.json({ verified: true, invoice: finalized, user: sanitizeUser(updatedUser) });
         }
       } else if (cfg.provider === 'moyasar' && cfg.hasLiveKeys && refId) {
+        const moyasarCurrency = (process.env.MOYASAR_CURRENCY || 'EGP').trim().toUpperCase();
+        const rawMoyasarRate = Number(process.env.MOYASAR_EXCHANGE_RATE || '1');
+        const moyasarExchangeRate = Number.isFinite(rawMoyasarRate) && rawMoyasarRate > 0 ? rawMoyasarRate : 1;
+        const expectedMoyasarAmount = moyasarCurrency === 'EGP'
+          ? payment.total_halalas
+          : Math.round(payment.total_halalas * moyasarExchangeRate);
         const authHeader = Buffer.from(`${cfg.secretKey}:`).toString('base64');
         const endpoint = String(refId).startsWith('inv_')
           ? `https://api.moyasar.com/v1/invoices/${encodeURIComponent(refId)}`
@@ -1078,8 +1094,8 @@ async function startServer() {
         const data = await checkRes.json();
         if (
           data?.status === 'paid' &&
-          Number(data.amount) === payment.total_halalas &&
-          String(data.currency || '').toUpperCase() === 'SAR'
+          Number(data.amount) === expectedMoyasarAmount &&
+          String(data.currency || '').toUpperCase() === moyasarCurrency
         ) {
           const finalized = finalizePaidPayment(payment.id, refId);
           const updatedUser = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id) as unknown as DbUser;
