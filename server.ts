@@ -1455,7 +1455,10 @@ async function startServer() {
 8. اختم غالباً بسؤال قصير يساعد على استمرار الحوار، ولا تجمع عدة أسئلة في رد واحد.
 9. نبه بلطف إذا كانت الحالة تتطلب جلسة مع استشاري بشري متخصص في منصة ميثاق.`;
 
-  const CRISIS_PATTERNS = /(انتحار|أقتل نفسي|انهي حياتي|إنهاء حياتي|أذي نفسي|إيذاء النفس|ضرب مبرح|عنف جسدي|تهديد بالقتل|suicide|kill myself|end my life|self-harm|hurt myself|domestic violence|physical abuse)/i;
+  const   // Crisis categories aligned with docs/professional-scope-and-referral.md "متى نُحيل المستفيد فوراً؟":
+  // self-harm/suicide, physical violence, sexual violence, child endangerment,
+  // psychosis/loss of control, overdose/withdrawal, direct request for diagnosis or medication.
+  const CRISIS_PATTERNS = /(انتحار|أقتل نفسي|انهي حياتي|إنهاء حياتي|أذي نفسي|إيذاء النفس|افكار سلبية عن نفسي|ضرب مبرح|عنف جسدي|تهديد بالقتل|اغتصاب|اعتداء جنسي|تحرش جنسي|هتك عرض|عنف جنسي|إيذاء طفل|اذية طفل|ضرب طفل|اعتداء على طفل|طفل في خطر|خطر على طفلي|هلاوس|فقدان السيطرة|فاقد السيطرة|ذهان|جرعة زائدة|أعراض انسحاب|اعراض انسحاب|وصفلي دواء|اديني دواء|عايز تشخيص|شخصلي حالتي|suicide|kill myself|end my life|self-harm|hurt myself|domestic violence|physical abuse|sexual assault|sexual abuse|rape|molest|child abuse|child in danger|psychosis|hallucinat|losing control|overdose|withdrawal symptoms|prescribe me|diagnose me)/i;
 
   app.get("/api/ai/history", (req, res) => {
     const authUser = getSessionUser(req);
