@@ -38,7 +38,7 @@ export const AIAssistantView: React.FC<AIAssistantViewProps> = ({
     id: 'msg-1',
     sender: 'anis',
     text: isAr
-      ? `أهلاً بك يا ${firstName} في رحاب ميثاق. أنا "مستشارك الذكي" للأسرة والتربية.\n\nأنا هنا للإنصات إليك بخصوصية تامة وتقديم المشورة العلمية والتربوية والزوجية والنفسية. كيف يمكنني مساندتك اليوم؟`
+      ? `أهلاً بك يا ${firstName} في ميثاق. أنا "مستشارك الذكي" للإرشاد الأسري والتربوي والدعم الأولي.\n\nسأستمع إليك وأساعدك على فهم الموقف والخطوة التالية. هذه الخدمة ليست تشخيصاً أو علاجاً طبياً. كيف أساندك اليوم؟`
       : `Welcome ${firstName} to Mithaq. I am Your Smart Advisor for family and relationships.\n\nI am here to listen in complete confidence and offer evidence-based marital, parenting, and emotional guidance. How can I support you today?`,
     timestamp: tx('الآن', 'Now'),
     sources: isAr

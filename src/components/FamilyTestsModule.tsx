@@ -127,15 +127,15 @@ export const FamilyTestsModule: React.FC<FamilyTestsModuleProps> = ({ user: _use
       <div className="bg-[#0F5C5A] text-white rounded-3xl p-6 sm:p-8 shadow-lg relative overflow-hidden">
         <div className="max-w-2xl relative z-10 space-y-2">
           <span className="text-[11px] bg-[#C89B3C] text-slate-900 font-extrabold px-3 py-1 rounded-full">
-            {tx('المقاييس والاختبارات الأسرية', 'Family Diagnostics & Assessments')}
+            {tx('المقاييس والتقييمات الأسرية', 'Family Assessments')}
           </span>
           <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-            {tx('اختبارات ميثاق العلمية والتشخيص الذاتي', 'Mithaq Scientific Family Assessments')}
+            {tx('تقييمات ميثاق للتأمل الأسري', 'Mithaq Family Reflection Assessments')}
           </h2>
           <p className="text-emerald-100 text-xs sm:text-sm leading-relaxed">
             {tx(
-              'اكتشف لغات الحب، نمط التوافق الزوجي، والنمط التربوي من خلال أسئلة علمية دقيقة تصدر لك تقريراً تفصيلياً موثقاً بالذكاء الاصطناعي.',
-              'Discover your love languages, marital compatibility, and parenting style through structured questions and an AI-powered diagnostic report.'
+              'تعرّف على لغات الحب، أسلوب التواصل، والنمط التربوي من خلال أسئلة إرشادية تصدر لك تقريراً تأملياً يساعدك على فهم نقاط القوة ومجالات التحسين.',
+              'Explore your love languages, communication style, and parenting approach through structured reflection questions and an AI-guided report.'
             )}
           </p>
         </div>
@@ -251,7 +251,7 @@ export const FamilyTestsModule: React.FC<FamilyTestsModuleProps> = ({ user: _use
               className="px-6 py-2.5 rounded-2xl bg-[#0F5C5A] text-white text-xs font-extrabold hover:bg-[#157A77] disabled:opacity-50 transition flex items-center gap-2 shadow-md"
             >
               {loadingReport ? (
-                <span>{tx('جاري تحليل التقرير بالذكاء الاصطناعي...', 'Generating AI diagnostic report...')}</span>
+                <span>{tx('جاري إعداد التقرير الإرشادي بالذكاء الاصطناعي...', 'Preparing your AI-guided reflection report...')}</span>
               ) : (
                 <>
                   <span>
@@ -282,7 +282,7 @@ export const FamilyTestsModule: React.FC<FamilyTestsModuleProps> = ({ user: _use
               <div>
                 <h3 className="font-extrabold text-lg text-slate-900 dark:text-white">{reportResult.title}</h3>
                 <p className="text-xs text-slate-500">
-                  {tx('تقرير تشخيصي صادر من منصة ميثاق الأسرية الرقمية', 'Diagnostic report issued by Mithaq Digital Family Platform')}
+                        {tx('تقرير تأملي إرشادي من منصة ميثاق الأسرية الرقمية، وليس تشخيصاً طبياً', 'A Mithaq guided reflection report, not a medical diagnosis')}
                 </p>
               </div>
             </div>
