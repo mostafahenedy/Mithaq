@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Search, Bookmark, Heart, Clock, ArrowLeft, ArrowRight } from 'lucide-react';
+import { Search, Bookmark, Heart, Clock, ArrowLeft, ArrowRight, BookOpen, ExternalLink } from 'lucide-react';
 import { Article } from '../types';
-import { MOCK_ARTICLES } from '../data/mockData';
+import { MOCK_ARTICLES } from '../data/platformCatalog';
 import { useLanguage } from '../contexts/LanguageContext';
+import { AdSlot } from './AdSlot';
 
 export const ArticlesCMS: React.FC = () => {
   const { isAr, tx } = useLanguage();
@@ -180,6 +181,67 @@ export const ArticlesCMS: React.FC = () => {
               </div>
             ))}
           </div>
+
+          {/* Curated Family & Marriage Books Library */}
+          <div className="bg-white dark:bg-[#122625] rounded-3xl p-6 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-sm space-y-5">
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-2xl bg-[#0F5C5A] text-[#C89B3C] flex items-center justify-center shrink-0">
+                <BookOpen className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="font-extrabold text-base sm:text-lg text-slate-900 dark:text-white">
+                  {tx('مكتبة الكتب الأسرية المختارة (ملخصات ومصادر للقراءة)', 'Selected Family & Marriage Books Library')}
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {tx('أهم الكتب المرجعية العالمية والعربية في التفاهم الزوجي والوعي الأسري', 'Essential global and Arabic reference books on marital harmony & family awareness')}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {[
+                {
+                  title: tx('لغات الحب الخمس', 'The 5 Love Languages'),
+                  author: tx('د. غاري تشابمان', 'Dr. Gary Chapman'),
+                  takeaway: tx('يشرح كيف يعبّر كل زوج عن حبه بطريقة مختلفة (الكلمات، الوقت، الهدايا، الخدمة، القرب الجسدي) وكيف يفهم كل شريك لغة الآخر.', 'Explains the 5 distinct ways spouses express and receive affection so neither feels unloved.'),
+                  url: 'https://www.goodreads.com/search?q=The+5+Love+Languages'
+                },
+                {
+                  title: tx('المبادئ السبعة لإنجاح الزواج', 'The Seven Principles for Making Marriage Work'),
+                  author: tx('د. جون جوتمان', 'Dr. John Gottman'),
+                  takeaway: tx('خلاصة عشرات السنين من الأبحاث العلمية لحماية الزواج من النقد والدفاعية، وبناء خرائط المودة وإدارة الخلافات الهادئة.', 'Evidence-based principles protecting marriage from criticism and building lasting emotional connection.'),
+                  url: 'https://www.goodreads.com/search?q=The+Seven+Principles+for+Making+Marriage+Work'
+                },
+                {
+                  title: tx('عقدك النفسية سجنك الأبدي', 'Your Psychological Complexes Are Your Eternal Prison'),
+                  author: tx('د. يوسف الحسني', 'Dr. Youssef Al-Hasani'),
+                  takeaway: tx('يناقش بجرأة وواقعية كيف تؤثر التربية المبكرة وجروح الطفولة على اختياراتنا الزوجية وعلاقاتنا الأسرية وكيف نتحرر منها.', 'Explores how upbringing and early emotional wounds shape marital patterns and how to heal them.'),
+                  url: 'https://www.goodreads.com/search?q=%D8%B9%D9%82%D8%AF%D9%83+%D8%A7%D9%84%D9%86%D9%81%D8%B3%D9%8A%D8%A9+%D8%B3%D8%AC%D9%86%D9%83+%D8%A7%D9%84%D8%A3%D8%A8%D8%AF%D9%8A'
+                }
+              ].map((book, idx) => (
+                <div key={idx} className="p-5 rounded-2xl bg-[#0F5C5A] text-white border border-[#C89B3C]/40 flex flex-col justify-between space-y-4 shadow-md">
+                  <div className="space-y-2">
+                    <span className="inline-block text-[10px] font-black px-2.5 py-0.5 rounded-full bg-[#C89B3C] text-slate-950">
+                      {book.author}
+                    </span>
+                    <h4 className="font-black text-sm text-white leading-snug">{book.title}</h4>
+                    <p className="text-xs text-emerald-100 leading-relaxed">{book.takeaway}</p>
+                  </div>
+                  <a
+                    href={book.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-black flex items-center justify-center gap-1.5 transition border border-white/20"
+                  >
+                    <span>{tx('تفاصيل الكتاب ومراجعات القراء', 'Book Details & Reviews')}</span>
+                    <ExternalLink className="w-3.5 h-3.5 text-[#C89B3C]" />
+                  </a>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <AdSlot variant="banner" />
         </div>
       ) : (
         /* Full Article Detail Reader View */

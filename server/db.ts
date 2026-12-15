@@ -158,6 +158,50 @@ export function initDatabase() {
       used_at TEXT,
       created_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS ad_settings (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      ads_enabled INTEGER NOT NULL DEFAULT 1,
+      adsense_client_id TEXT NOT NULL DEFAULT '',
+      adsense_slot_banner TEXT NOT NULL DEFAULT '',
+      adsense_slot_card TEXT NOT NULL DEFAULT '',
+      sponsor_name TEXT NOT NULL DEFAULT '',
+      sponsor_title TEXT NOT NULL DEFAULT '',
+      sponsor_description TEXT NOT NULL DEFAULT '',
+      sponsor_cta TEXT NOT NULL DEFAULT '',
+      sponsor_url TEXT NOT NULL DEFAULT '',
+      sponsor_email TEXT NOT NULL DEFAULT 'mhenedy87@gmail.com',
+      sponsor_badge TEXT NOT NULL DEFAULT '',
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS forum_posts (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      author_display TEXT NOT NULL,
+      is_anonymous INTEGER NOT NULL DEFAULT 1,
+      category TEXT NOT NULL,
+      title TEXT NOT NULL,
+      content TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'published',
+      is_pinned INTEGER NOT NULL DEFAULT 0,
+      likes_count INTEGER NOT NULL DEFAULT 0,
+      report_count INTEGER NOT NULL DEFAULT 0,
+      moderation_note TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS forum_replies (
+      id TEXT PRIMARY KEY,
+      post_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      author_display TEXT NOT NULL,
+      is_anonymous INTEGER NOT NULL DEFAULT 1,
+      is_expert INTEGER NOT NULL DEFAULT 0,
+      content TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'published',
+      created_at TEXT NOT NULL
+    );
   `);
 
   // Ensure session secret exists
@@ -211,6 +255,75 @@ export function initDatabase() {
       WHERE id = 1
     `).run(new Date().toISOString());
   }
+
+  // Seed default ad settings row (admin can configure Google AdSense & Direct Sponsors)
+  const adRow = db.prepare('SELECT id FROM ad_settings WHERE id = 1').get();
+  if (!adRow) {
+    db.prepare(`
+      INSERT INTO ad_settings (
+        id, ads_enabled, adsense_client_id, adsense_slot_banner, adsense_slot_card,
+        sponsor_name, sponsor_title, sponsor_description, sponsor_cta, sponsor_url,
+        sponsor_email, sponsor_badge, updated_at
+      ) VALUES (1, 1, '', '', '', '', '', '', '', '', 'mhenedy87@gmail.com', '', ?)
+    `).run(new Date().toISOString());
+  }
+
+  // Seed initial Safe Family Forum posts if empty
+  const forumCount = db.prepare('SELECT COUNT(*) as cnt FROM forum_posts').get() as { cnt: number };
+  if (forumCount.cnt === 0) {
+    const now = new Date().toISOString();
+    db.prepare(`
+      INSERT INTO forum_posts (
+        id, user_id, author_display, is_anonymous, category, title, content, status, is_pinned, likes_count, report_count, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'published', ?, ?, 0, ?)
+    `).run(
+      'fp-pinned-rules',
+      'system',
+      'إدارة ورقابة ميثاق',
+      0,
+      'قواعد وضوابط المنتدى',
+      'مرحباً بكم في منتدى مجتمع الأسرة الآمن — الخصوصية والاحترام أولاً',
+      'يمكنك هنا المشاركة باسمك أو بهوية مجهولة تماماً دون أي حرج. يُمنع منعاً باتاً نشر أرقام الهواتف أو الروابط الإعلانية أو التجريح أو تشخيص الأدوية، وتخضع جميع المشاركات لرقابة إدارة ميثاق لحماية خصوصية كل أسرة.',
+      1,
+      24,
+      now
+    );
+
+    db.prepare(`
+      INSERT INTO forum_posts (
+        id, user_id, author_display, is_anonymous, category, title, content, status, is_pinned, likes_count, report_count, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'published', 0, ?, 0, ?)
+    `).run(
+      'fp-seed-1',
+      'seed-user-1',
+      'عضو سري (أم لمراهق)',
+      1,
+      'تربية الأبناء والمراهقين',
+      'ابني عمره 14 سنة وأصبح سريع الغضب ويرفض الجلوس معنا، كيف أحتويه؟',
+      'أشعر أنه يبتعد عنا تدريجياً ويقضي أغلب وقته في غرفته مع الهاتف، وأخشى أن أضغط عليه فيعاند أكثر. هل من تجربة أو نصيحة هادئة جربتموها؟',
+      15,
+      now
+    );
+
+    db.prepare(`
+      INSERT INTO forum_replies (
+        id, post_id, user_id, author_display, is_anonymous, is_expert, content, status, created_at
+      ) VALUES (?, ?, ?, ?, 0, 1, ?, 'published', ?)
+    `).run(
+      'fr-seed-1',
+      'fp-seed-1',
+      'consultant-seed',
+      'مستشارك الذكي الأسري',
+      'في عمر 14 سنة يبحث المراهق عن الاستقلالية والشعور بالثقة. ابدئي بدعوة خفيفة لنشاط يحبه بعيداً عن النصائح المباشرة، وتحدثا 10 دقائق يومياً في أمور تهمه هو دون استجواب.',
+      now
+    );
+  }
+
+  // Normalize any previously persisted seed/appointment names to the current smart advisor titles
+  db.prepare("UPDATE forum_replies SET author_display = 'مستشارك الذكي الأسري' WHERE id = 'fr-seed-1' OR author_display LIKE '%مصطفى%' OR author_display LIKE '%روض%' OR author_display LIKE '%إمام%'").run();
+  db.prepare("UPDATE appointments SET consultant_name = 'مستشارك الذكي العاطفي' WHERE consultant_id = 'c-101' OR consultant_name LIKE '%روض%'").run();
+  db.prepare("UPDATE appointments SET consultant_name = 'مستشارك الذكي الأسري' WHERE consultant_id = 'c-102' OR consultant_name LIKE '%مصطفى%'").run();
+  db.prepare("UPDATE appointments SET consultant_name = 'مستشارك الذكي النفسي' WHERE consultant_id = 'c-103' OR consultant_name LIKE '%إمام%'").run();
 
   // Clean up any synthetic seed financial rows from earlier demo setups so analytics reflect real transactions only
   db.prepare("DELETE FROM payments WHERE id IN ('pay-seed-1', 'pay-seed-2', 'pay-seed-3')").run();

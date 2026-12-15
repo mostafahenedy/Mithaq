@@ -2,12 +2,46 @@ import React, { useState } from 'react';
 import { ShieldCheck, Lock, PhoneCall, Mail, MapPin, X } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
 
-export const Footer: React.FC = () => {
+interface FooterProps {
+  onNavigateToTab?: (tabId: string) => void;
+  onOpenSmartAdvisor?: () => void;
+  onOpenMobileAccess?: () => void;
+}
+
+export const Footer: React.FC<FooterProps> = ({
+  onNavigateToTab,
+  onOpenSmartAdvisor,
+  onOpenMobileAccess
+}) => {
   const { isAr, tx } = useLanguage();
   const [policyModal, setPolicyModal] = useState<'privacy' | 'terms' | 'security' | null>(null);
 
+  const handleTabNav = (tabId: string) => {
+    if (onNavigateToTab) {
+      onNavigateToTab(tabId);
+    }
+  };
+
+  const primaryServices = [
+    { tabId: 'tests', label: tx('اختبار لغات الحب الخمس', '5 Love Languages Assessment') },
+    { tabId: 'counseling', label: tx('حجز استشارة أسرية', 'Book Family Consultation') },
+    { tabId: 'parenting', label: tx('دليل التربية الإيجابية', 'Positive Parenting Guide') },
+    { tabId: 'marriage', label: tx('استشارات العلاقات الزوجية', 'Marital Counseling') },
+    { tabId: 'relationship-analysis', label: tx('تحليل الحوارات الزوجية', 'Dialogue & Tone Analysis') },
+    { tabId: 'mental-health', label: tx('برامج الدعم النفسي', 'Mental Wellness Programs') }
+  ];
+
+  const knowledgeServices = [
+    { tabId: 'academy', label: tx('دورات الأكاديمية والمشاريع', 'Academy Courses & Programs') },
+    { tabId: 'audio-library', label: tx('المكتبة الصوتية والبودكاست', 'Audio Library & Podcasts') },
+    { tabId: 'articles', label: tx('مكتبة المقالات الاستشارية', 'Counseling Articles & Books') },
+    { tabId: 'community', label: tx('مجتمع الأسرة الآمن', 'Safe Family Community') },
+    { tabId: 'goals', label: tx('تحديات الأهداف الأسرية', 'Family Goal Challenges') },
+    { tabId: 'family-timeline', label: tx('سجل الأسرة الزمني', 'Family Timeline') }
+  ];
+
   return (
-    <footer className="bg-[#0B1A19] text-white pt-16 pb-8 border-t border-[#0F5C5A]/30">
+    <footer className="bg-[#0B1A19] text-white pt-16 pb-8 border-t border-[#0F5C5A]/40 rounded-t-3xl">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10 pb-12 border-b border-white/10">
 
@@ -33,46 +67,85 @@ export const Footer: React.FC = () => {
 
             {/* Compliance & Trust Badges */}
             <div className="flex flex-wrap items-center gap-3 pt-2">
-              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-[11px] text-slate-300">
+              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0F5C5A]/40 border border-white/15 text-[11px] text-white">
                 <Lock className="w-3.5 h-3.5 text-[#C89B3C]" />
                 <span>{tx('اتصال مشفر HTTPS وجلسات محمية', 'Encrypted HTTPS & Protected Sessions')}</span>
               </div>
-              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-[11px] text-slate-300">
+              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0F5C5A]/40 border border-white/15 text-[11px] text-white">
                 <ShieldCheck className="w-3.5 h-3.5 text-[#C89B3C]" />
                 <span>{tx('حق الحذف الكامل لبيانات الحساب', 'Full Account Data Deletion Right')}</span>
               </div>
             </div>
           </div>
 
-          {/* Quick Links 1 */}
+          {/* Quick Links 1 — Sequential Dark-Background White Service Titles */}
           <div>
-            <h4 className="text-sm font-bold text-[#C89B3C] mb-4">{tx('الخدمات الرئيسية', 'Core Services')}</h4>
-            <ul className="space-y-2.5 text-xs text-slate-300">
-              <li><a href="#counseling" className="hover:text-white transition">{tx('حجز استشارة أسرية', 'Book Family Consultation')}</a></li>
-              <li><a href="#parenting" className="hover:text-white transition">{tx('دليل التربية الإيجابية', 'Positive Parenting Guide')}</a></li>
-              <li><a href="#marriage" className="hover:text-white transition">{tx('استشارات العلاقات الزوجية', 'Marital Counseling')}</a></li>
-              <li><a href="#mental-health" className="hover:text-white transition">{tx('برامج الدعم النفسي', 'Mental Wellness Programs')}</a></li>
-              <li><a href="#anis" className="hover:text-white transition">{tx('مستشارك الأسري الذكي', 'Smart Family Advisor')}</a></li>
-              <li><a href="#tests" className="hover:text-white transition">{tx('اختبار لغات الحب الخمس', '5 Love Languages Assessment')}</a></li>
+            <h4 className="text-sm font-bold text-[#C89B3C] mb-4">{tx('الخدمات الأساسية', 'Core Services')}</h4>
+            <ul className="space-y-2 text-xs">
+              {primaryServices.map((item, idx) => (
+                <li key={item.tabId}>
+                  <button
+                    type="button"
+                    onClick={() => handleTabNav(item.tabId)}
+                    className={`w-full px-3 py-2 rounded-xl bg-[#0F5C5A]/65 hover:bg-[#0F5C5A] border border-white/10 hover:border-[#C89B3C]/60 text-white font-bold transition flex items-center gap-2 ${
+                      isAr ? 'text-right' : 'text-left'
+                    }`}
+                  >
+                    <span className="text-[11px] font-black text-white/85 shrink-0">
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
+                    <span className="truncate text-[#F5D06B] text-xs sm:text-[13px] font-black">{item.label}</span>
+                  </button>
+                </li>
+              ))}
             </ul>
           </div>
 
-          {/* Quick Links 2 */}
+          {/* Quick Links 2 — Sequential Academy & Community Services */}
           <div>
             <h4 className="text-sm font-bold text-[#C89B3C] mb-4">{tx('الأكاديمية والمعرفة', 'Academy & Knowledge')}</h4>
-            <ul className="space-y-2.5 text-xs text-slate-300">
-              <li><a href="#courses" className="hover:text-white transition">{tx('دورات الأكاديمية والمشاريع', 'Academy Courses & Programs')}</a></li>
-              <li><a href="#audio-library" className="hover:text-white transition">{tx('المكتبة الصوتية والبودكاست', 'Audio Library & Podcasts')}</a></li>
-              <li><a href="#articles" className="hover:text-white transition">{tx('مكتبة المقالات الاستشارية', 'Counseling Articles Library')}</a></li>
-              <li><a href="#community" className="hover:text-white transition">{tx('مجتمع الأسرة الآمن', 'Safe Family Community')}</a></li>
-              <li><a href="#goals" className="hover:text-white transition">{tx('تحديات الأهداف الأسرية', 'Family Goal Challenges')}</a></li>
+            <ul className="space-y-2 text-xs">
+              {knowledgeServices.map((item, idx) => (
+                <li key={item.tabId}>
+                  <button
+                    type="button"
+                    onClick={() => handleTabNav(item.tabId)}
+                    className={`w-full px-3 py-2 rounded-xl bg-[#0F5C5A]/65 hover:bg-[#0F5C5A] border border-white/10 hover:border-[#C89B3C]/60 text-white font-bold transition flex items-center gap-2 ${
+                      isAr ? 'text-right' : 'text-left'
+                    }`}
+                  >
+                    <span className="text-[11px] font-black text-white/85 shrink-0">
+                      {String(primaryServices.length + idx + 1).padStart(2, '0')}
+                    </span>
+                    <span className="truncate text-[#F5D06B] text-xs sm:text-[13px] font-black">{item.label}</span>
+                  </button>
+                </li>
+              ))}
             </ul>
           </div>
 
-          {/* Contact & Support */}
+          {/* Contact, Always-Available Smart Advisor & Mobile */}
           <div>
             <h4 className="text-sm font-bold text-[#C89B3C] mb-4">{tx('التواصل والدعم', 'Contact & Support')}</h4>
-            <ul className="space-y-3 text-xs text-slate-300">
+
+            {onOpenSmartAdvisor && (
+              <button
+                type="button"
+                onClick={onOpenSmartAdvisor}
+                className={`w-full mb-4 p-3 rounded-2xl bg-gradient-to-r from-[#0F5C5A] to-[#147471] border border-[#C89B3C] text-white shadow-lg hover:brightness-110 transition ${
+                  isAr ? 'text-right' : 'text-left'
+                }`}
+              >
+                <span className="text-[10px] font-black text-[#E8C56E] block">
+                  {tx('متاح في أي وقت وتخصص', 'Always Available 24/7')}
+                </span>
+                <span className="text-xs font-black text-white block mt-0.5">
+                  {tx('تحدث مع مستشارك الأسري الذكي', 'Open Smart Family Advisor')}
+                </span>
+              </button>
+            )}
+
+            <ul className="space-y-3 text-xs text-slate-200">
               <li className="flex items-center gap-2">
                 <PhoneCall className="w-4 h-4 text-[#C89B3C] shrink-0" />
                 <a href="tel:+201009414260" dir="ltr" className="hover:text-white transition">
@@ -92,14 +165,22 @@ export const Footer: React.FC = () => {
             </ul>
 
             <div className="mt-6 pt-4 border-t border-white/10">
-              <p className="text-[11px] text-slate-400 mb-2">{tx('حمل تطبيق ميثاق على الجوال:', 'Get Mithaq on Mobile:')}</p>
+              <p className="text-[11px] text-slate-300 mb-2">{tx('حمل تطبيق ميثاق على الجوال:', 'Get Mithaq on Mobile:')}</p>
               <div className="flex gap-2">
-                <div className="px-3 py-1.5 rounded-lg bg-white/10 text-[10px] font-bold text-center border border-white/10 flex-1 hover:bg-white/20 cursor-pointer">
+                <button
+                  type="button"
+                  onClick={() => onOpenMobileAccess?.()}
+                  className="px-3 py-1.5 rounded-lg bg-[#0F5C5A] text-white text-[10px] font-bold text-center border border-white/15 flex-1 hover:border-[#C89B3C] transition cursor-pointer"
+                >
                   App Store
-                </div>
-                <div className="px-3 py-1.5 rounded-lg bg-white/10 text-[10px] font-bold text-center border border-white/10 flex-1 hover:bg-white/20 cursor-pointer">
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenMobileAccess?.()}
+                  className="px-3 py-1.5 rounded-lg bg-[#0F5C5A] text-white text-[10px] font-bold text-center border border-white/15 flex-1 hover:border-[#C89B3C] transition cursor-pointer"
+                >
                   Google Play
-                </div>
+                </button>
               </div>
             </div>
           </div>
@@ -152,7 +233,7 @@ export const Footer: React.FC = () => {
               <div className="space-y-2.5 text-xs leading-relaxed text-slate-700 dark:text-slate-300">
                 <p><strong>{tx('1. طبيعة الخدمة:', '1. Scope of Service:')}</strong> {tx('ميثاق منصة للإرشاد الأسري والتربوي والتوعية وتحسين الحوار. لا تقدم المنصة تشخيصاً طبياً أو علاجاً نفسياً أو علاجاً للإدمان أو وصفاً للأدوية، ولا تحل محل المختص المرخص.', 'Mithaq provides family and parenting guidance, education, and communication support. It does not diagnose, provide psychotherapy or addiction treatment, prescribe medication, or replace a licensed professional.')}</p>
                 <p><strong>{tx('2. الإحالة والطوارئ:', '2. Referrals & Emergencies:')}</strong> {tx('عند وجود عنف أو خطر على النفس أو الآخرين أو أعراض شديدة، أوقف المحادثة واطلب مساعدة مختص مرخص أو جهة طوارئ فوراً. في مصر: النجدة 122، الدعم النفسي 16328، نجدة الطفل 16000.', 'For violence, risk of harm, or severe symptoms, stop the chat and contact a licensed professional or emergency service immediately. In Egypt: Police 122, Mental Health Hotline 16328, Child Helpline 16000.')}</p>
-                <p><strong>{tx('3. الاشتراكات والفواتير:', '3. Subscriptions & Invoices:')}</strong> {tx('الأسعار بالجنيه المصري وتخضع لضريبة القيمة المضافة 14% وفق الفاتورة الصادرة.', 'Prices are in EGP and subject to 14% VAT as shown on your issued invoice.')}</p>
+                <p><strong>{tx('3. مجانية الخدمات والجلسات الخاصة:', '3. Free Access & Optional Sessions:')}</strong> {tx('جميع الأدوات الرقمية والنماذج الذكية الأربعة مجانية بالكامل للأسرة (30 رسالة يومياً) بدعم من الرعايات والإعلانات المنضبطة، بينما تظل الجلسات الفردية المباشرة مع مستشار بشري اختيارية حسب الحجز.', 'All digital tools and the 4 specialized AI advisors are 100% free (30 daily messages) supported by ethical ads/sponsors; optional 1-on-1 live human sessions are booked separately.')}</p>
               </div>
             )}
 

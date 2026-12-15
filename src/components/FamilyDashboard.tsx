@@ -13,7 +13,7 @@ import {
   Award
 } from 'lucide-react';
 import { User as UserType, Appointment } from '../types';
-import { MOCK_APPOINTMENTS, MOCK_DAILY_ADVICE } from '../data/mockData';
+import { MOCK_APPOINTMENTS, MOCK_DAILY_ADVICE } from '../data/platformCatalog';
 import { useLanguage } from '../contexts/LanguageContext';
 
 interface FamilyDashboardProps {

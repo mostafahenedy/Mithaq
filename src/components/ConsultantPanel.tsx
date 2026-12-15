@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Calendar, Video, FileText, DollarSign } from 'lucide-react';
-import { MOCK_APPOINTMENTS, MOCK_CONSULTANTS } from '../data/mockData';
+import { MOCK_APPOINTMENTS, MOCK_CONSULTANTS } from '../data/platformCatalog';
 import { useLanguage } from '../contexts/LanguageContext';
 
 export const ConsultantPanel: React.FC = () => {

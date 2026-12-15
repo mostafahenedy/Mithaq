@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Users, Plus, Sparkles, User } from 'lucide-react';
-import { MOCK_CHILD_PROFILES } from '../data/mockData';
+import { MOCK_CHILD_PROFILES } from '../data/platformCatalog';
 import { ChildProfile, User as UserType } from '../types';
 import { PaywallGate } from './PaywallGate';
 import { useLanguage } from '../contexts/LanguageContext';

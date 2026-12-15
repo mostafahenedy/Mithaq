@@ -9,17 +9,24 @@ import {
   FileText,
   ArrowLeft,
   ArrowRight,
-  ShieldAlert
+  ShieldAlert,
+  Lock
 } from 'lucide-react';
 import { ChatMessage, User } from '../types';
 import { MITHAQ_LOGO_SRC } from './BrandLogo';
 import { useLanguage } from '../contexts/LanguageContext';
 import { apiFetch } from '../utils/authToken';
+import {
+  SPECIALIZED_AI_MODELS,
+  AdvisorModelId,
+  getAdvisorModelById
+} from '../data/aiModels';
 
 interface AIAssistantViewProps {
   user: User;
   onClose?: () => void;
   isModal?: boolean;
+  initialModel?: AdvisorModelId;
   onUpgradeClick?: () => void;
   onUpdateUser?: (updated: User) => void;
 }
@@ -28,22 +35,28 @@ export const AIAssistantView: React.FC<AIAssistantViewProps> = ({
   user,
   onClose,
   isModal = false,
-  onUpgradeClick,
+  initialModel = 'marital',
   onUpdateUser
 }) => {
-  const { lang, isAr, tx, formatPrice } = useLanguage();
+  const { lang, isAr, tx } = useLanguage();
   const firstName = user.name.split(' ')[0];
+
+  const [selectedModel, setSelectedModel] = useState<AdvisorModelId>(initialModel);
+  useEffect(() => {
+    if (initialModel) setSelectedModel(initialModel);
+  }, [initialModel]);
+  const activeModelMeta = getAdvisorModelById(selectedModel);
 
   const createWelcomeMsg = (): ChatMessage => ({
     id: 'msg-1',
     sender: 'anis',
     text: isAr
-      ? `أهلاً بك يا ${firstName} في ميثاق. أنا "مستشارك الذكي" للإرشاد الأسري والتربوي والدعم الأولي.\n\nسأستمع إليك وأساعدك على فهم الموقف والخطوة التالية. هذه الخدمة ليست تشخيصاً أو علاجاً طبياً. كيف أساندك اليوم؟`
-      : `Welcome ${firstName} to Mithaq. I am Your Smart Advisor for family and relationships.\n\nI am here to listen in complete confidence and offer evidence-based marital, parenting, and emotional guidance. How can I support you today?`,
+      ? `أهلاً بك يا ${firstName} في مساحتك الآمنة داخل ميثاق. حديثك هنا محاط بالسرية والخصوصية التامة ولا يطلع عليه أي طرف ثالث أو جهة إعلانية.\n\nاختر التخصص الذي يهمك من الأعلى، واحكِ لي ما يشغل بالك كما لو كنت في جلسة استشارية هادئة مع مختص يسمعك دون أحكام؛ ما الذي يضغط على قلبك أو بيتك اليوم؟`
+      : `Welcome ${firstName} to your private space on Mithaq. Everything you share here is strictly confidential, encrypted, and never seen by advertisers or third parties.\n\nPick any specialized advisor above and talk freely as you would in a calm human counseling session. What has been weighing on you or your family lately?`,
     timestamp: tx('الآن', 'Now'),
     sources: isAr
-      ? ['منهجية ميثاق للتفاهم والسكينة الزوجية', 'توصيات الاستشاريين المعتمدين لدى ميثاق']
-      : ['Mithaq Marital Harmony Framework', 'Certified Family Specialist Guidelines'],
+      ? activeModelMeta.knowledgePillarsAr
+      : activeModelMeta.knowledgePillarsEn,
     suggestedActions: isAr
       ? [
           'تأهيل ومصادقة المقبلين على الزواج',
@@ -64,7 +77,7 @@ export const AIAssistantView: React.FC<AIAssistantViewProps> = ({
   const [loading, setLoading] = useState(false);
   const [audioEnabled, setAudioEnabled] = useState(true);
   const [attachedFile, setAttachedFile] = useState<string | null>(null);
-  const [freeRemaining, setFreeRemaining] = useState<number>(user.dailyAiRemaining ?? 5);
+  const [freeRemaining, setFreeRemaining] = useState<number>(user.dailyAiRemaining ?? 30);
   const [paywallBlocked, setPaywallBlocked] = useState(false);
   const [safetyAlertVisible, setSafetyAlertVisible] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -95,19 +108,7 @@ export const AIAssistantView: React.FC<AIAssistantViewProps> = ({
     }
   }, [user.dailyAiRemaining, user.subscription, user.role]);
 
-  const quickPrompts = isAr
-    ? [
-        { label: 'حل خلاف زوجي', text: 'كيف أفتح حواراً هادئاً مع زوجي حول تقسيم وقت العمل والبيت دون أن يتحول النقاش إلى شجار؟' },
-        { label: 'عناد المراهقين', text: 'ابني عمره 12 سنة ويقضي وقتاً طويلاً على الشاشات، كيف أتعامل مع عناده برفق وحزم؟' },
-        { label: 'إدارة الغضب', text: 'ما هي الخطوات الفورية للتحكم بالغضب والانفعال عند اشتداد النقاش الأسري؟' },
-        { label: 'تعزيز الحب', text: 'كيف نجدد العاطفة والاهتمام بين الزوجين بعد مرور عدة سنوات على الزواج؟' }
-      ]
-    : [
-        { label: 'Marital Dialogue', text: 'How can I start a calm conversation with my spouse about balancing work and home without turning it into an argument?' },
-        { label: 'Teen Screen Time', text: 'My 12-year-old spends too much time on screens. How can I handle stubbornness calmly and firmly?' },
-        { label: 'Anger Control', text: 'What immediate steps help calm down anger during a heated family discussion?' },
-        { label: 'Rekindle Warmth', text: 'How can couples refresh emotional closeness and appreciation after several years of marriage?' }
-      ];
+  const quickPrompts = isAr ? activeModelMeta.quickPromptsAr : activeModelMeta.quickPromptsEn;
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -137,6 +138,8 @@ export const AIAssistantView: React.FC<AIAssistantViewProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           lang,
+          advisorModel: selectedModel,
+          category: isAr ? activeModelMeta.titleAr : activeModelMeta.titleEn,
           messages: newMessages.map(m => ({
             role: m.sender === 'user' ? 'user' : 'model',
             content: m.text
@@ -144,7 +147,8 @@ export const AIAssistantView: React.FC<AIAssistantViewProps> = ({
           userContext: {
             name: user.name,
             subscription: user.subscription,
-            familyMembers: user.familyMembers
+            familyMembers: user.familyMembers,
+            advisorModel: selectedModel
           }
         })
       });
@@ -240,14 +244,16 @@ export const AIAssistantView: React.FC<AIAssistantViewProps> = ({
             <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-400 ring-2 ring-[#0F5C5A]"></span>
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <h3 className="font-extrabold text-base">{tx('مستشارك الذكي - الإرشاد الأسري', 'Your Smart Family Advisor')}</h3>
-              <span className="text-[10px] bg-white/20 px-2 py-0.5 rounded-full font-medium">Gemini AI</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="font-extrabold text-sm sm:text-base">{isAr ? activeModelMeta.titleAr : activeModelMeta.titleEn}</h3>
+              <span className="text-[10px] bg-white/20 px-2 py-0.5 rounded-full font-medium">
+                {tx('مجاني 100%', '100% Free')}
+              </span>
             </div>
             <p className="text-xs text-emerald-100">
               {user.subscription === 'free' && user.role !== 'admin'
-                ? tx(`الباقة المجانية: متبقي ${freeRemaining} من 5 رسائل اليوم`, `Free Plan: ${freeRemaining} of 5 daily messages left`)
-                : tx('استشارات أسرية غير محدودة 24/7', 'Unlimited 24/7 Family Counseling')}
+                ? tx(`الرصيد المجاني اليوم: متبقي ${freeRemaining} من 30 رسالة`, `Free Daily Balance: ${freeRemaining} of 30 messages left`)
+                : tx('استشارات أسرية متخصصة مفتوحة 24/7', 'Open 24/7 Specialized Family Counseling')}
             </p>
           </div>
         </div>
@@ -280,19 +286,57 @@ export const AIAssistantView: React.FC<AIAssistantViewProps> = ({
         </div>
       </div>
 
-      {/* Safety & Boundaries Notice */}
-      <div className="mb-3 px-3 py-2 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-300 flex items-center justify-between gap-2">
-        <span>
-          {tx(
-            'إرشاد أسري ذكي — لا يغني عن الاستشارة الطبية أو القانونية أو التدخل الطارئ.',
-            'Smart family guidance — not a substitute for medical, legal, or emergency intervention.'
-          )}
-        </span>
-        {user.isAuthenticated && (
-          <span className="text-emerald-600 font-bold shrink-0">
-            {tx('السجل محفوظ بحسابك', 'History Saved')}
+      {/* Specialized AI Model Switcher */}
+      <div className="mb-3 flex items-center gap-2 overflow-x-auto pb-1">
+        {SPECIALIZED_AI_MODELS.map((model) => {
+          const active = selectedModel === model.id;
+          return (
+            <button
+              key={model.id}
+              type="button"
+              onClick={() => setSelectedModel(model.id)}
+              className={`px-3 py-2 rounded-2xl text-[11px] sm:text-xs font-extrabold whitespace-nowrap border transition shrink-0 ${
+                active
+                  ? 'bg-[#0F5C5A] text-white border-[#0F5C5A] shadow-sm'
+                  : 'bg-white dark:bg-[#122625] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-[#0F5C5A]/50'
+              }`}
+            >
+              {isAr ? model.shortAr : model.shortEn}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Privacy, Confidentiality & Specialized Library Bar */}
+      <div className="mb-3 px-3.5 py-2.5 rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/60 text-[11px] text-slate-700 dark:text-slate-200 space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="flex items-center gap-1.5 font-extrabold text-emerald-800 dark:text-emerald-300">
+            <Lock className="w-3.5 h-3.5 shrink-0" />
+            {tx(
+              'سرية وخصوصية تامة للأعضاء: محادثاتك مشفرة ولا يطلع عليها أي طرف ثالث أو معلن، ويمكنك مسحها في أي لحظة.',
+              'Total Member Confidentiality: Your chats are encrypted, never shared with advertisers or third parties, and erasable anytime.'
+            )}
           </span>
-        )}
+          {user.isAuthenticated && (
+            <span className="text-emerald-700 dark:text-emerald-400 font-bold shrink-0">
+              {tx('سجلك خاص بحسابك فقط', 'Private to your account')}
+            </span>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-600 dark:text-slate-300">
+          <span className="font-bold text-[#0F5C5A] dark:text-[#C89B3C]">
+            {tx('المكتبة المعرفية النشطة:', 'Active Knowledge Library:')}
+          </span>
+          {(isAr ? activeModelMeta.knowledgePillarsAr : activeModelMeta.knowledgePillarsEn).map((pillar, i) => (
+            <span key={i} className="px-2 py-0.5 rounded-lg bg-white/80 dark:bg-white/10 border border-slate-200/80 dark:border-slate-700 font-semibold">
+              {pillar}
+            </span>
+          ))}
+          <span className="text-slate-400">•</span>
+          <span className="text-slate-500 dark:text-slate-400">
+            {tx('إرشاد تخصصي داعم (لا يغني عن الطبيب في الحالات الطارئة)', 'Supportive guidance (not emergency medical care)')}
+          </span>
+        </div>
       </div>
 
       {safetyAlertVisible && (
@@ -423,31 +467,30 @@ export const AIAssistantView: React.FC<AIAssistantViewProps> = ({
         </div>
       )}
 
-      {/* Input Form or Paywall Upgrade Banner */}
+      {/* Input Form or Daily Fair-Use Reset Banner */}
       <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
         {paywallBlocked && user.subscription === 'free' && user.role !== 'admin' ? (
           <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-[#C89B3C] flex flex-col sm:flex-row items-center justify-between gap-3">
             <div className="text-xs space-y-0.5">
               <p className="font-black text-slate-900 dark:text-white">
-                {tx('انتهت رسائلك المجانية اليومية (5/5)', 'Daily Free Messages Limit Reached (5/5)')}
+                {tx('استخدمت رصيدك المجاني اليومي الكامل (30/30 رسالة)', 'Daily Free Balance Reached (30/30 messages)')}
               </p>
               <p className="text-slate-600 dark:text-slate-300">
                 {tx(
-                  `قم بالترقية إلى باقة ميثاق الذهبية (${formatPrice(199)}/شهر) لمحادثات غير محدودة.`,
-                  `Upgrade to Mithaq Gold (${formatPrice(199)}/mo) for unlimited messages.`
+                  'يتجدد رصيدك المجاني (30 رسالة جديدة) تلقائياً غداً. يمكنك الآن الاستفادة من المقالات والتقييمات والمكتبة الصوتية مجاناً.',
+                  'Your free 30-message balance resets automatically tomorrow. Meanwhile, all articles, assessments, and audio sessions remain open for free.'
                 )}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                onClose?.();
-                onUpgradeClick?.();
-              }}
-              className="px-4 py-2.5 rounded-xl bg-[#0F5C5A] text-white font-black text-xs whitespace-nowrap hover:bg-[#157A77] transition"
-            >
-              {tx('ترقية الباقة الآن', 'Upgrade Plan')}
-            </button>
+            {isModal && onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2.5 rounded-xl bg-[#0F5C5A] text-white font-black text-xs whitespace-nowrap hover:bg-[#157A77] transition"
+              >
+                {tx('تصفح الخدمات المجانية', 'Browse Free Tools')}
+              </button>
+            )}
           </div>
         ) : (
           <form

@@ -111,7 +111,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const navTabs = [
     { id: 'companion-journey', label: tx('رحلة التفاهم (البداية)', 'Understanding Journey'), icon: Sparkles },
     { id: 'family-dashboard', label: tx('لوحة تحكم الأسرة', 'Family Dashboard'), icon: HeartHandshake },
-    { id: 'ai-assistant', label: tx('مستشارك الذكي', 'Smart Advisor'), icon: MessageSquare },
+    { id: 'community', label: tx('مجتمع الأسرة الآمن', 'Safe Community'), icon: MessageSquare },
     { id: 'counseling', label: tx('مستشارو ميثاق', 'Consultants'), icon: UserCheck },
     { id: 'relationship-analysis', label: tx('تحليل الحوار', 'Dialogue Analysis'), icon: Headphones },
     { id: 'couples-mode', label: tx('نمط الشريكين', 'Couples Mode'), icon: HeartHandshake },
@@ -120,8 +120,8 @@ export const Navbar: React.FC<NavbarProps> = ({
     {
       id: 'monetization',
       label: user.role === 'admin'
-        ? tx('إدارة الأرباح والباقات', 'Revenue & Plans')
-        : tx('الباقات والاشتراكات', 'Plans & Billing'),
+        ? tx('الإعلانات والأرباح', 'Ads & Revenue')
+        : tx('الإعلانات والرعاة', 'Ads & Sponsors'),
       icon: Crown
     }
   ];
@@ -357,8 +357,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                     </p>
                     <p className="text-slate-600 dark:text-slate-300 mt-0.5">
                       {tx(
-                        'جلسة استشارية مع أ. روض غداً الساعة 07:00 م.',
-                        'Consultation session with Ms. Rawd tomorrow at 07:00 PM.'
+                        'جلسة استشارية مع مستشارك الذكي العاطفي غداً الساعة 07:00 م.',
+                        'Consultation session with your Smart Emotional Advisor tomorrow at 07:00 PM.'
                       )}
                     </p>
                     <span className="text-[10px] text-slate-400 mt-1 block">{tx('منذ ساعة', '1 hour ago')}</span>

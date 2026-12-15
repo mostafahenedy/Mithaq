@@ -11,9 +11,10 @@ import {
   Award,
 } from 'lucide-react';
 import { FamilyTest, User } from '../types';
-import { MOCK_TESTS } from '../data/mockData';
+import { MOCK_TESTS } from '../data/platformCatalog';
 import { useLanguage } from '../contexts/LanguageContext';
 import { apiFetch } from '../utils/authToken';
+import { AdSlot } from './AdSlot';
 
 interface FamilyTestsModuleProps {
   user: User;
@@ -143,47 +144,51 @@ export const FamilyTestsModule: React.FC<FamilyTestsModuleProps> = ({ user: _use
 
       {/* Main Container */}
       {!activeTest && !reportResult && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {MOCK_TESTS.map((test) => (
-            <div
-              key={test.id}
-              className="bg-white dark:bg-[#122625] rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition flex flex-col justify-between space-y-4"
-            >
-              <div className="space-y-3">
-                <div className="w-12 h-12 rounded-2xl bg-[#0F5C5A]/10 text-[#0F5C5A] dark:text-[#C89B3C] flex items-center justify-center">
-                  {test.category === 'love-language' && <Heart className="w-6 h-6" />}
-                  {test.category === 'marriage-compatibility' && <Compass className="w-6 h-6" />}
-                  {test.category === 'parenting-style' && <Users className="w-6 h-6" />}
-                </div>
-
-                <h3 className="font-extrabold text-base text-slate-900 dark:text-white">
-                  {getTestTitle(test)}
-                </h3>
-                <p className="text-xs text-slate-500 leading-relaxed">{getTestDesc(test)}</p>
-                <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-400 font-semibold pt-1">
-                  <span>
-                    ⏱ {test.timeMinutes} {tx('دقائق', 'min')}
-                  </span>
-                  <span>
-                    • {test.questionsCount} {tx('أسئلة', 'questions')}
-                  </span>
-                  <span>• {tx('تقرير أخصائي شامل', 'AI Specialist Report')}</span>
-                </div>
-              </div>
-
-              <button
-                onClick={() => {
-                  setActiveTest(test);
-                  setCurrentQuestionIdx(0);
-                  setAnswers({});
-                }}
-                className="w-full py-3 rounded-2xl bg-[#0F5C5A] text-white font-extrabold text-xs hover:bg-[#157A77] transition shadow-md flex items-center justify-center gap-2"
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {MOCK_TESTS.map((test) => (
+              <div
+                key={test.id}
+                className="bg-white dark:bg-[#122625] rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition flex flex-col justify-between space-y-4"
               >
-                <Sparkles className="w-4 h-4 text-[#C89B3C]" />
-                <span>{tx('بدء الاختبار الآن', 'Start Assessment')}</span>
-              </button>
-            </div>
-          ))}
+                <div className="space-y-3">
+                  <div className="w-12 h-12 rounded-2xl bg-[#0F5C5A]/10 text-[#0F5C5A] dark:text-[#C89B3C] flex items-center justify-center">
+                    {test.category === 'love-language' && <Heart className="w-6 h-6" />}
+                    {test.category === 'marriage-compatibility' && <Compass className="w-6 h-6" />}
+                    {test.category === 'parenting-style' && <Users className="w-6 h-6" />}
+                  </div>
+
+                  <h3 className="font-extrabold text-base text-slate-900 dark:text-white">
+                    {getTestTitle(test)}
+                  </h3>
+                  <p className="text-xs text-slate-500 leading-relaxed">{getTestDesc(test)}</p>
+                  <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-400 font-semibold pt-1">
+                    <span>
+                      ⏱ {test.timeMinutes} {tx('دقائق', 'min')}
+                    </span>
+                    <span>
+                      • {test.questionsCount} {tx('أسئلة', 'questions')}
+                    </span>
+                    <span>• {tx('تقرير أخصائي شامل', 'AI Specialist Report')}</span>
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => {
+                    setActiveTest(test);
+                    setCurrentQuestionIdx(0);
+                    setAnswers({});
+                  }}
+                  className="w-full py-3 rounded-2xl bg-[#0F5C5A] text-white font-extrabold text-xs hover:bg-[#157A77] transition shadow-md flex items-center justify-center gap-2"
+                >
+                  <Sparkles className="w-4 h-4 text-[#C89B3C]" />
+                  <span>{tx('بدء الاختبار الآن', 'Start Assessment')}</span>
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <AdSlot variant="banner" />
         </div>
       )}
 
@@ -238,11 +243,20 @@ export const FamilyTestsModule: React.FC<FamilyTestsModuleProps> = ({ user: _use
 
           <div className="pt-4 flex items-center justify-between">
             <button
-              onClick={() => setCurrentQuestionIdx(Math.max(0, currentQuestionIdx - 1))}
-              disabled={currentQuestionIdx === 0}
-              className="px-4 py-2 rounded-xl text-xs font-bold text-slate-500 disabled:opacity-30"
+              type="button"
+              onClick={() => {
+                if (currentQuestionIdx > 0) {
+                  setCurrentQuestionIdx(currentQuestionIdx - 1);
+                } else {
+                  setActiveTest(null);
+                  setAnswers({});
+                }
+              }}
+              className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-200 transition"
             >
-              {tx('السابق', 'Previous')}
+              {currentQuestionIdx > 0
+                ? tx('السؤال السابق', 'Previous Question')
+                : tx('العودة لقائمة الاختبارات', 'Back to Tests List')}
             </button>
 
             <button

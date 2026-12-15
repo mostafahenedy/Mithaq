@@ -5,13 +5,14 @@ import { EmergencyModal } from './components/EmergencyModal';
 import { UserProfileModal } from './components/UserProfileModal';
 import { MobileAccessModal } from './components/MobileAccessModal';
 import { AuthModal } from './components/AuthModal';
-import { INITIAL_USER } from './data/mockData';
+import { INITIAL_USER } from './data/platformCatalog';
 import { User, ActiveTab } from './types';
-import { ShieldAlert, CheckCircle2 } from 'lucide-react';
+import { ShieldAlert, CheckCircle2, Sparkles, ArrowRight, ArrowLeft, Home } from 'lucide-react';
 import { MITHAQ_LOGO_SRC } from './components/BrandLogo';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { useLanguage } from './contexts/LanguageContext';
 import { clearAuthToken, apiFetch } from './utils/authToken';
+import type { AdvisorModelId } from './data/aiModels';
 
 const CompanionJourney = lazy(() =>
   import('./components/CompanionJourney').then(m => ({ default: m.CompanionJourney }))
@@ -93,6 +94,7 @@ export function App() {
   const { tx, isAr, toggleLang } = useLanguage();
   const [currentUser, setCurrentUser] = useState<User>(INITIAL_USER);
   const [activeTab, setActiveTab] = useState<ActiveTab>('companion-journey');
+  const [tabHistory, setTabHistory] = useState<ActiveTab[]>([]);
   const [activeSystem, setActiveSystem] = useState<'web' | 'ios' | 'android' | 'landing' | 'consultant-panel' | 'admin'>('web');
   const [darkMode, setDarkMode] = useState<boolean>(false);
 
@@ -172,10 +174,147 @@ export function App() {
     }
   };
 
-  const goToPricing = () => {
-    setActiveSystem('web');
-    setActiveTab('monetization');
+  const navigateToTab = (nextTab: ActiveTab) => {
+    setActiveSystem((prevSys) => (prevSys === 'ios' || prevSys === 'android' ? prevSys : 'web'));
+    if (nextTab !== activeTab) {
+      setTabHistory((prev) => [...prev.slice(-15), activeTab]);
+      setActiveTab(nextTab);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  const goBackPreviousStep = () => {
+    if (tabHistory.length > 0) {
+      const prevTab = tabHistory[tabHistory.length - 1];
+      setTabHistory((prev) => prev.slice(0, -1));
+      setActiveTab(prevTab);
+    } else {
+      setActiveTab('companion-journey');
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const goToMainInterface = () => {
+    setTabHistory([]);
+    setActiveSystem((prevSys) => (prevSys === 'ios' || prevSys === 'android' ? prevSys : 'web'));
+    setActiveTab('companion-journey');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const renderStepBackBar = () => {
+    if (activeTab === 'companion-journey') return null;
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-white dark:bg-[#122625] border border-[#0F5C5A]/20 dark:border-[#C89B3C]/30 shadow-sm">
+        <button
+          type="button"
+          onClick={goBackPreviousStep}
+          className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-900 dark:text-white font-black text-xs flex items-center gap-2 transition"
+        >
+          {isAr ? <ArrowRight className="w-4 h-4 text-[#0F5C5A] dark:text-[#F5D06B]" /> : <ArrowLeft className="w-4 h-4 text-[#0F5C5A] dark:text-[#F5D06B]" />}
+          <span>{tx('العودة للخطوة السابقة', 'Back to Previous Step')}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={goToMainInterface}
+          className="px-4 py-2 rounded-xl bg-[#0F5C5A] hover:bg-[#157A77] text-[#F5D06B] font-black text-xs flex items-center gap-2 shadow-sm transition border border-[#C89B3C]/40"
+        >
+          <Home className="w-4 h-4" />
+          <span>{tx('الرجوع للواجهة الرئيسية', 'Back to Main Home')}</span>
+        </button>
+      </div>
+    );
+  };
+
+  const goToPricing = () => {
+    navigateToTab('monetization');
+  };
+
+  const handleNavigateFromFooter = (tabId: string) => {
+    navigateToTab(tabId as ActiveTab);
+  };
+
+  const getModelForActiveTab = (tab: ActiveTab): AdvisorModelId => {
+    if (tab === 'marriage' || tab === 'couples-mode' || tab === 'relationship-analysis' || tab === 'tests') {
+      return 'marital';
+    }
+    if (tab === 'parenting' || tab === 'child-profile') {
+      return 'parenting';
+    }
+    if (tab === 'mental-health') {
+      return 'wellness';
+    }
+    return 'family_general';
+  };
+
+  const getSpecialtyLabelForTab = (tab: ActiveTab): string => {
+    const model = getModelForActiveTab(tab);
+    if (model === 'marital') return tx('تخصص العلاقات الزوجية', 'Marital & Couples');
+    if (model === 'parenting') return tx('تخصص تربية الأبناء', 'Parenting & Teens');
+    if (model === 'wellness') return tx('تخصص الدعم النفسي', 'Mental Wellness');
+    return tx('شامل لكل شؤون الأسرة', 'All Family Specialties');
+  };
+
+  const activeAdvisorModel = getModelForActiveTab(activeTab);
+  const activeSpecialtyLabel = getSpecialtyLabelForTab(activeTab);
+
+  const renderFloatingSmartAdvisor = () => (
+    <>
+      {/* Persistent Distinct Floating Smart Advisor Dock (Always visible everywhere, anytime, in every specialty) */}
+      <div className={`fixed bottom-5 ${isAr ? 'left-5' : 'right-5'} z-40`}>
+        <button
+          type="button"
+          onClick={() => setIsAnisFloatingOpen(true)}
+          className="px-4 py-3 rounded-2xl bg-gradient-to-r from-[#072B2A] via-[#0F5C5A] to-[#072B2A] text-white shadow-[0_12px_36px_rgba(15,92,90,0.45)] hover:scale-[1.03] transition flex items-center gap-3 border-2 border-[#C89B3C] group"
+          title={tx('افتح مستشارك الأسري الذكي في أي وقت', 'Open Your Smart Family Advisor Anytime')}
+        >
+          <div className="relative shrink-0">
+            <img
+              src={MITHAQ_LOGO_SRC}
+              alt={tx('مستشارك الأسري الذكي', 'Smart Family Advisor')}
+              referrerPolicy="no-referrer"
+              className="w-9 h-9 rounded-xl object-cover ring-2 ring-[#C89B3C]"
+            />
+            <span className="absolute -top-1 -right-1 flex h-3 w-3">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-400 border border-[#072B2A]"></span>
+            </span>
+          </div>
+          <div className={`${isAr ? 'text-right' : 'text-left'} hidden sm:block`}>
+            <div className="flex items-center gap-1.5">
+              <span className="font-black text-xs text-white">
+                {tx('مستشارك الأسري الذكي', 'Smart Family Advisor')}
+              </span>
+              <Sparkles className="w-3.5 h-3.5 text-[#E8C56E]" />
+            </div>
+            <span className="text-[10px] font-bold text-[#E8C56E] block">
+              {tx(`متاح 24/7 • ${activeSpecialtyLabel}`, `Available 24/7 • ${activeSpecialtyLabel}`)}
+            </span>
+          </div>
+        </button>
+      </div>
+
+      {isAnisFloatingOpen && (
+        <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-2xl relative">
+            <Suspense fallback={<ModuleFallback />}>
+              <AIAssistantView
+                user={currentUser}
+                initialModel={activeAdvisorModel}
+                onClose={() => setIsAnisFloatingOpen(false)}
+                isModal={true}
+                onUpgradeClick={() => {
+                  setIsAnisFloatingOpen(false);
+                  goToPricing();
+                }}
+                onUpdateUser={(updated) => setCurrentUser(updated)}
+              />
+            </Suspense>
+          </div>
+        </div>
+      )}
+    </>
+  );
 
   const renderContent = () => {
     switch (activeTab) {
@@ -183,16 +322,17 @@ export function App() {
         return (
           <CompanionJourney
             user={currentUser}
-            onNavigateToConsultants={() => setActiveTab('counseling')}
+            onNavigateToConsultants={() => navigateToTab('counseling')}
             onOpenEmergency={() => setIsEmergencyOpen(true)}
-            onNavigateToDashboard={() => setActiveTab('family-dashboard')}
+            onNavigateToDashboard={() => navigateToTab('family-dashboard')}
+            onNavigateToTab={(tab) => navigateToTab(tab as ActiveTab)}
           />
         );
       case 'family-dashboard':
         return (
           <FamilyDashboard
             user={currentUser}
-            onNavigateToTab={(tab) => setActiveTab(tab as ActiveTab)}
+            onNavigateToTab={(tab) => navigateToTab(tab as ActiveTab)}
             onOpenEmergency={() => setIsEmergencyOpen(true)}
           />
         );
@@ -247,6 +387,7 @@ export function App() {
             onNavigateToConsultants={() => setActiveTab('counseling')}
             onOpenEmergency={() => setIsEmergencyOpen(true)}
             onNavigateToDashboard={() => setActiveTab('family-dashboard')}
+            onNavigateToTab={(tab) => setActiveTab(tab as ActiveTab)}
           />
         );
     }
@@ -281,10 +422,19 @@ export function App() {
           </div>
 
           <Suspense fallback={<ModuleFallback />}>
-            <LandingPage onStartApp={() => setActiveSystem('web')} />
+            <LandingPage
+              onStartApp={() => setActiveSystem('web')}
+              onNavigateToTab={handleNavigateFromFooter}
+            />
           </Suspense>
-          <Footer />
+          <Footer
+            onNavigateToTab={handleNavigateFromFooter}
+            onOpenSmartAdvisor={() => setIsAnisFloatingOpen(true)}
+            onOpenMobileAccess={() => setIsMobileModalOpen(true)}
+          />
         </div>
+        {renderFloatingSmartAdvisor()}
+        <MobileAccessModal isOpen={isMobileModalOpen} onClose={() => setIsMobileModalOpen(false)} />
       </div>
     );
   }
@@ -330,8 +480,13 @@ export function App() {
               </button>
             </div>
           )}
-          <Footer />
+          <Footer
+            onNavigateToTab={handleNavigateFromFooter}
+            onOpenSmartAdvisor={() => setIsAnisFloatingOpen(true)}
+            onOpenMobileAccess={() => setIsMobileModalOpen(true)}
+          />
         </div>
+        {renderFloatingSmartAdvisor()}
         <AuthModal isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} onAuthSuccess={handleAuthSuccess} />
       </div>
     );
@@ -391,8 +546,13 @@ export function App() {
               </button>
             </div>
           )}
-          <Footer />
+          <Footer
+            onNavigateToTab={handleNavigateFromFooter}
+            onOpenSmartAdvisor={() => setIsAnisFloatingOpen(true)}
+            onOpenMobileAccess={() => setIsMobileModalOpen(true)}
+          />
         </div>
+        {renderFloatingSmartAdvisor()}
         <AuthModal isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} onAuthSuccess={handleAuthSuccess} />
       </div>
     );
@@ -405,8 +565,8 @@ export function App() {
           <div className="space-y-4">
             <Navbar
               activeTab={activeTab}
-              setActiveTab={setActiveTab}
-              onSelectTab={(tab) => setActiveTab(tab as ActiveTab)}
+              setActiveTab={(tab) => navigateToTab(tab as ActiveTab)}
+              onSelectTab={(tab) => navigateToTab(tab as ActiveTab)}
               activeSystem={activeSystem}
               setActiveSystem={setActiveSystem}
               user={currentUser}
@@ -417,10 +577,12 @@ export function App() {
               onOpenAuth={() => setIsAuthOpen(true)}
               onLogout={handleLogout}
             />
+            {renderStepBackBar()}
             <Suspense fallback={<ModuleFallback />}>
               {renderContent()}
             </Suspense>
           </div>
+          {renderFloatingSmartAdvisor()}
           <AuthModal isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} onAuthSuccess={handleAuthSuccess} />
         </MobileDeviceFrame>
       </Suspense>
@@ -432,8 +594,8 @@ export function App() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
         <Navbar
           activeTab={activeTab}
-          setActiveTab={setActiveTab}
-          onSelectTab={(tab) => setActiveTab(tab as ActiveTab)}
+          setActiveTab={(tab) => navigateToTab(tab as ActiveTab)}
+          onSelectTab={(tab) => navigateToTab(tab as ActiveTab)}
           activeSystem={activeSystem}
           setActiveSystem={setActiveSystem}
           user={currentUser}
@@ -453,53 +615,21 @@ export function App() {
           </div>
         )}
 
-        <main className="space-y-8">
+        <main className="space-y-6">
+          {renderStepBackBar()}
           <Suspense fallback={<ModuleFallback />}>
             {renderContent()}
           </Suspense>
         </main>
 
-        <Footer />
+        <Footer
+          onNavigateToTab={handleNavigateFromFooter}
+          onOpenSmartAdvisor={() => setIsAnisFloatingOpen(true)}
+          onOpenMobileAccess={() => setIsMobileModalOpen(true)}
+        />
       </div>
 
-      {/* Floating Smart Advisor AI Launcher Button */}
-      <div className={`fixed bottom-6 ${isAr ? 'left-6' : 'right-6'} z-40`}>
-        <button
-          onClick={() => setIsAnisFloatingOpen(true)}
-          className="p-4 rounded-full bg-[#0F5C5A] text-white shadow-2xl hover:bg-[#157A77] hover:scale-105 transition flex items-center gap-2 ring-4 ring-[#C89B3C]/30 group"
-          title={tx('افتح مستشارك الأسري الذكي', 'Open Your Smart Family Advisor')}
-        >
-          <img
-            src={MITHAQ_LOGO_SRC}
-            alt={tx('مستشارك الذكي', 'Smart Advisor')}
-            referrerPolicy="no-referrer"
-            className="w-8 h-8 rounded-full object-cover ring-1 ring-[#C89B3C]"
-          />
-          <span className="font-extrabold text-xs hidden sm:inline text-emerald-100">
-            {tx('اسأل مستشارك الذكي', 'Ask Smart Advisor')}
-          </span>
-          <span className="relative flex h-2.5 w-2.5">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
-          </span>
-        </button>
-      </div>
-
-      {isAnisFloatingOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-2xl relative">
-            <Suspense fallback={<ModuleFallback />}>
-              <AIAssistantView
-                user={currentUser}
-                onClose={() => setIsAnisFloatingOpen(false)}
-                isModal={true}
-                onUpgradeClick={goToPricing}
-                onUpdateUser={(updated) => setCurrentUser(updated)}
-              />
-            </Suspense>
-          </div>
-        </div>
-      )}
+      {renderFloatingSmartAdvisor()}
 
       {isProfileOpen && (
         <UserProfileModal

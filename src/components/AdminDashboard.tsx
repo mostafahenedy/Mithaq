@@ -14,10 +14,12 @@ import {
   Check,
   Link2,
   Landmark,
-  BarChart2
+  BarChart2,
+  Megaphone
 } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
 import { formatApiError, apiFetch } from '../utils/authToken';
+import { invalidateAdConfigCache } from './AdSlot';
 
 interface PendingTransfer {
   id: string;
@@ -73,6 +75,19 @@ interface AdminOverview {
     direct_transfer_enabled?: number;
     payout_schedule?: string;
   };
+  adSettings?: {
+    adsEnabled: boolean;
+    adsenseClientId: string;
+    adsenseSlotBanner: string;
+    adsenseSlotCard: string;
+    sponsorName: string;
+    sponsorTitle: string;
+    sponsorDescription: string;
+    sponsorCta: string;
+    sponsorUrl: string;
+    sponsorEmail: string;
+    sponsorBadge: string;
+  } | null;
   deploymentReadiness?: {
     provider: 'kashier' | 'moyasar' | 'tap' | 'sandbox';
     hasLiveKeys: boolean;
@@ -117,6 +132,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onOpenRevenueCen
   const [bankSavedMsg, setBankSavedMsg] = useState<string | null>(null);
   const [bankErrorMsg, setBankErrorMsg] = useState<string | null>(null);
 
+  // Ads & Direct Sponsors Settings
+  const [adsEnabled, setAdsEnabled] = useState(true);
+  const [adsenseClientId, setAdsenseClientId] = useState('');
+  const [adsenseSlotBanner, setAdsenseSlotBanner] = useState('');
+  const [adsenseSlotCard, setAdsenseSlotCard] = useState('');
+  const [sponsorName, setSponsorName] = useState('');
+  const [sponsorTitle, setSponsorTitle] = useState('');
+  const [sponsorDescription, setSponsorDescription] = useState('');
+  const [sponsorCta, setSponsorCta] = useState('');
+  const [sponsorUrl, setSponsorUrl] = useState('');
+  const [sponsorEmail, setSponsorEmail] = useState('mhenedy87@gmail.com');
+  const [sponsorBadge, setSponsorBadge] = useState('');
+  const [savingAds, setSavingAds] = useState(false);
+  const [adSavedMsg, setAdSavedMsg] = useState<string | null>(null);
+  const [adErrorMsg, setAdErrorMsg] = useState<string | null>(null);
+
   const currencyLabel = tx('ج.م', 'EGP');
 
   const handleCopyUrl = async (key: string, value: string) => {
@@ -150,6 +181,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onOpenRevenueCen
         setDirectTransferEnabled(data.bankSettings.direct_transfer_enabled !== 0);
         setPayoutSchedule(data.bankSettings.payout_schedule === 'monthly' ? 'monthly' : 'weekly');
       }
+      if (data.adSettings) {
+        setAdsEnabled(data.adSettings.adsEnabled !== false);
+        setAdsenseClientId(data.adSettings.adsenseClientId || '');
+        setAdsenseSlotBanner(data.adSettings.adsenseSlotBanner || '');
+        setAdsenseSlotCard(data.adSettings.adsenseSlotCard || '');
+        setSponsorName(data.adSettings.sponsorName || '');
+        setSponsorTitle(data.adSettings.sponsorTitle || '');
+        setSponsorDescription(data.adSettings.sponsorDescription || '');
+        setSponsorCta(data.adSettings.sponsorCta || '');
+        setSponsorUrl(data.adSettings.sponsorUrl || '');
+        setSponsorEmail(data.adSettings.sponsorEmail || 'mhenedy87@gmail.com');
+        setSponsorBadge(data.adSettings.sponsorBadge || '');
+      }
     } catch {
       setError(tx('تعذر جلب بيانات لوحة الإدارة', 'Failed to load admin overview'));
     } finally {
@@ -160,6 +204,49 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onOpenRevenueCen
   useEffect(() => {
     fetchOverview();
   }, []);
+
+  const handleSaveAdSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAdSavedMsg(null);
+    setAdErrorMsg(null);
+    setSavingAds(true);
+    try {
+      const res = await apiFetch('/api/admin/ad-settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          adsEnabled,
+          adsenseClientId,
+          adsenseSlotBanner,
+          adsenseSlotCard,
+          sponsorName,
+          sponsorTitle,
+          sponsorDescription,
+          sponsorCta,
+          sponsorUrl,
+          sponsorEmail,
+          sponsorBadge
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAdErrorMsg(formatApiError(data, tx('تعذر حفظ إعدادات الإعلانات', 'Could not save ad settings'), lang));
+        return;
+      }
+      invalidateAdConfigCache();
+      setAdSavedMsg(
+        tx(
+          'تم حفظ إعدادات الإعلانات والرعاة بنجاح وتحديث المساحات الإعلانية!',
+          'AdSense & Sponsor settings saved and active across platform ad slots!'
+        )
+      );
+      await fetchOverview();
+    } catch {
+      setAdErrorMsg(tx('تعذر الاتصال بالخادم', 'Server connection error'));
+    } finally {
+      setSavingAds(false);
+    }
+  };
 
   const handleSaveBankSettings = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -345,6 +432,143 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onOpenRevenueCen
           </span>
         </div>
       </div>
+
+      {/* Google AdSense & Direct Sponsor Configuration Form */}
+      <form
+        onSubmit={handleSaveAdSettings}
+        className="bg-white dark:bg-[#122625] rounded-3xl p-6 border-2 border-[#C89B3C]/40 shadow-sm space-y-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white flex items-center gap-2">
+              <Megaphone className="w-5 h-5 text-[#C89B3C]" />
+              <span>{tx('إدارة الإعلانات و Google AdSense والرعاة المباشرين', 'Advertising, Google AdSense & Direct Sponsors')}</span>
+            </h3>
+            <p className="text-[11px] text-slate-500 mt-1">
+              {tx(
+                'تحكم في مساحات الإعلان التي تموّل الخدمة المجانية: أدخل معرف الناشر Google AdSense أو أضف إعلان راعٍ مباشر، دون المساس بغرف الطوارئ أو المحادثات الحساسة.',
+                'Control ad placements sustaining free access: enter your Google AdSense publisher ID & slots or configure a direct sponsor banner.'
+              )}
+            </p>
+          </div>
+          <label className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 cursor-pointer text-xs font-black">
+            <span>{adsEnabled ? tx('الإعلانات مفعلة', 'Ads Enabled') : tx('الإعلانات متوقفة', 'Ads Paused')}</span>
+            <input
+              type="checkbox"
+              checked={adsEnabled}
+              onChange={(e) => setAdsEnabled(e.target.checked)}
+              className="w-4 h-4 accent-[#0F5C5A]"
+            />
+          </label>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+          <div>
+            <label className="font-bold text-slate-600 dark:text-slate-300 block mb-1">
+              {tx('معرف ناشر Google AdSense (ca-pub-...)', 'Google AdSense Client ID (ca-pub-...)')}
+            </label>
+            <input
+              type="text"
+              dir="ltr"
+              value={adsenseClientId}
+              onChange={(e) => setAdsenseClientId(e.target.value)}
+              placeholder="ca-pub-0000000000000000"
+              className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono font-bold text-left"
+            />
+          </div>
+
+          <div>
+            <label className="font-bold text-slate-600 dark:text-slate-300 block mb-1">
+              {tx('رقم وحدة البانر (Banner Slot ID)', 'Banner Ad Slot ID')}
+            </label>
+            <input
+              type="text"
+              dir="ltr"
+              value={adsenseSlotBanner}
+              onChange={(e) => setAdsenseSlotBanner(e.target.value)}
+              placeholder="1234567890"
+              className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono font-bold text-left"
+            />
+          </div>
+
+          <div>
+            <label className="font-bold text-slate-600 dark:text-slate-300 block mb-1">
+              {tx('بريد استقبال طلبات الإعلان والرعاية', 'Sponsorship Contact Email')}
+            </label>
+            <input
+              type="email"
+              dir="ltr"
+              value={sponsorEmail}
+              onChange={(e) => setSponsorEmail(e.target.value)}
+              placeholder="mhenedy87@gmail.com"
+              className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono font-bold text-left"
+            />
+          </div>
+        </div>
+
+        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-3 text-xs">
+          <p className="font-extrabold text-slate-700 dark:text-slate-200">
+            {tx('أو إعلان راعي مباشر (يظهر عندما لا يكون AdSense مفعلاً):', 'Direct Sponsor Banner (shown when AdSense slot is empty):')}
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <input
+              type="text"
+              value={sponsorName}
+              onChange={(e) => setSponsorName(e.target.value)}
+              placeholder={tx('اسم الجهة الراعية', 'Sponsor Name')}
+              className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold"
+            />
+            <input
+              type="text"
+              value={sponsorTitle}
+              onChange={(e) => setSponsorTitle(e.target.value)}
+              placeholder={tx('عنوان الإعلان المباشر', 'Sponsor Headline')}
+              className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold"
+            />
+            <input
+              type="url"
+              dir="ltr"
+              value={sponsorUrl}
+              onChange={(e) => setSponsorUrl(e.target.value)}
+              placeholder="https://sponsor-website.com"
+              className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-left"
+            />
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <input
+              type="text"
+              value={sponsorDescription}
+              onChange={(e) => setSponsorDescription(e.target.value)}
+              placeholder={tx('وصف قصير للإعلان...', 'Short sponsor description...')}
+              className="md:col-span-2 w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+            />
+            <input
+              type="text"
+              value={sponsorCta}
+              onChange={(e) => setSponsorCta(e.target.value)}
+              placeholder={tx('نص الزر (مثال: اكتشف العرض)', 'CTA Label (e.g. Learn More)')}
+              className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold"
+            />
+          </div>
+        </div>
+
+        {adErrorMsg && (
+          <div className="p-3 rounded-xl bg-rose-100 text-rose-800 text-xs font-bold text-center">{adErrorMsg}</div>
+        )}
+        {adSavedMsg && (
+          <div className="p-3 rounded-xl bg-emerald-100 text-emerald-900 text-xs font-bold text-center">{adSavedMsg}</div>
+        )}
+
+        <div className="flex justify-end">
+          <button
+            type="submit"
+            disabled={savingAds}
+            className="px-6 py-3 rounded-2xl bg-[#C89B3C] text-slate-950 font-black text-xs hover:bg-[#b58a32] transition disabled:opacity-50 shadow-md"
+          >
+            {savingAds ? tx('جاري الحفظ...', 'Saving...') : tx('حفظ إعدادات الإعلانات والرعاة', 'Save Ad & Sponsor Settings')}
+          </button>
+        </div>
+      </form>
 
       {/* Personal Bank Account & InstaPay Configuration Form */}
       <form

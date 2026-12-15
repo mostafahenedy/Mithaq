@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Phone, X, Zap, CheckCircle2 } from 'lucide-react';
-import { MOCK_CONSULTANTS } from '../data/mockData';
+import { MOCK_CONSULTANTS } from '../data/platformCatalog';
 import { useLanguage } from '../contexts/LanguageContext';
 
 interface EmergencyModalProps {

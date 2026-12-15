@@ -19,29 +19,29 @@ const VAT_RATE = 0.14; // 14% VAT (Egypt)
 
 const CONSULTANTS_CATALOG: Record<string, { name: string; avatar: string; title: string; specialtyAr: string; priceEgp: number }> = {
   'c-101': {
-    name: 'أ. روض',
+    name: 'مستشارك الذكي العاطفي',
     avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=300&auto=format&fit=crop&q=80',
-    title: 'استشارية العلاقات الأسرية والزوجية والصحة النفسية',
-    specialtyAr: 'استشارات زوجية وصحة نفسية',
+    title: 'وحدة الإرشاد العاطفي والزوجي وتجديد المودة',
+    specialtyAr: 'استشارات زوجية وعاطفية',
     priceEgp: 450
   },
   'c-102': {
-    name: 'أ. مصطفى',
+    name: 'مستشارك الذكي الأسري',
     avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&auto=format&fit=crop&q=80',
-    title: 'أخصائي التربية الإيجابية وسلوك الأطفال والمراهقين',
+    title: 'وحدة التربية الإيجابية وسلوك الأطفال والمراهقين',
     specialtyAr: 'تربية الأبناء وتعديل السلوك',
     priceEgp: 380
   },
   'c-103': {
-    name: 'أ. إمام',
+    name: 'مستشارك الذكي النفسي',
     avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=300&auto=format&fit=crop&q=80',
-    title: 'مستشار التوجيه الأسري والدعم النفسي وإدارة الضغوط',
+    title: 'وحدة التوجيه والدعم النفسي وإدارة الضغوط',
     specialtyAr: 'الدعم النفسي وإدارة الضغوط',
     priceEgp: 500
   }
 };
 
-const FREE_DAILY_AI_LIMIT = 5;
+const FREE_DAILY_AI_LIMIT = 30;
 
 interface DbUser {
   id: string;
@@ -1209,6 +1209,23 @@ async function startServer() {
       directBankConfigured: getDirectBankTransferConfig().isConfigured
     };
 
+    const adSettingsRow = db.prepare('SELECT * FROM ad_settings WHERE id = 1').get() as any;
+    const adSettings = adSettingsRow
+      ? {
+          adsEnabled: adSettingsRow.ads_enabled !== 0,
+          adsenseClientId: adSettingsRow.adsense_client_id || '',
+          adsenseSlotBanner: adSettingsRow.adsense_slot_banner || '',
+          adsenseSlotCard: adSettingsRow.adsense_slot_card || '',
+          sponsorName: adSettingsRow.sponsor_name || '',
+          sponsorTitle: adSettingsRow.sponsor_title || '',
+          sponsorDescription: adSettingsRow.sponsor_description || '',
+          sponsorCta: adSettingsRow.sponsor_cta || '',
+          sponsorUrl: adSettingsRow.sponsor_url || '',
+          sponsorEmail: adSettingsRow.sponsor_email || 'mhenedy87@gmail.com',
+          sponsorBadge: adSettingsRow.sponsor_badge || ''
+        }
+      : null;
+
     return res.json({
       kpis: {
         usersTotal,
@@ -1224,11 +1241,94 @@ async function startServer() {
       methodRows,
       monthlyRows,
       bankSettings,
+      adSettings,
       payouts,
       recentPayments,
       pendingConsultants,
       pendingBankTransfers,
       deploymentReadiness
+    });
+  });
+
+  app.get("/api/ads/config", (_req, res) => {
+    const row = db.prepare('SELECT * FROM ad_settings WHERE id = 1').get() as any;
+    return res.json({
+      adSettings: {
+        adsEnabled: row ? row.ads_enabled !== 0 : true,
+        adsenseClientId: row?.adsense_client_id || '',
+        adsenseSlotBanner: row?.adsense_slot_banner || '',
+        adsenseSlotCard: row?.adsense_slot_card || '',
+        sponsorName: row?.sponsor_name || '',
+        sponsorTitle: row?.sponsor_title || '',
+        sponsorDescription: row?.sponsor_description || '',
+        sponsorCta: row?.sponsor_cta || '',
+        sponsorUrl: row?.sponsor_url || '',
+        sponsorEmail: row?.sponsor_email || 'mhenedy87@gmail.com',
+        sponsorBadge: row?.sponsor_badge || ''
+      }
+    });
+  });
+
+  app.put("/api/admin/ad-settings", requireAdmin, (req, res) => {
+    const body = req.body || {};
+    const adsEnabled = body.adsEnabled === false ? 0 : 1;
+    const adsenseClientId = String(body.adsenseClientId || '').trim();
+    const adsenseSlotBanner = String(body.adsenseSlotBanner || '').trim();
+    const adsenseSlotCard = String(body.adsenseSlotCard || '').trim();
+    const sponsorName = String(body.sponsorName || '').trim();
+    const sponsorTitle = String(body.sponsorTitle || '').trim();
+    const sponsorDescription = String(body.sponsorDescription || '').trim();
+    const sponsorCta = String(body.sponsorCta || '').trim();
+    const sponsorUrl = String(body.sponsorUrl || '').trim();
+    const sponsorEmail = String(body.sponsorEmail || 'mhenedy87@gmail.com').trim() || 'mhenedy87@gmail.com';
+    const sponsorBadge = String(body.sponsorBadge || '').trim();
+
+    db.prepare(`
+      UPDATE ad_settings
+      SET ads_enabled = ?,
+          adsense_client_id = ?,
+          adsense_slot_banner = ?,
+          adsense_slot_card = ?,
+          sponsor_name = ?,
+          sponsor_title = ?,
+          sponsor_description = ?,
+          sponsor_cta = ?,
+          sponsor_url = ?,
+          sponsor_email = ?,
+          sponsor_badge = ?,
+          updated_at = ?
+      WHERE id = 1
+    `).run(
+      adsEnabled,
+      adsenseClientId,
+      adsenseSlotBanner,
+      adsenseSlotCard,
+      sponsorName,
+      sponsorTitle,
+      sponsorDescription,
+      sponsorCta,
+      sponsorUrl,
+      sponsorEmail,
+      sponsorBadge,
+      new Date().toISOString()
+    );
+
+    const updated = db.prepare('SELECT * FROM ad_settings WHERE id = 1').get() as any;
+    return res.json({
+      success: true,
+      adSettings: {
+        adsEnabled: updated.ads_enabled !== 0,
+        adsenseClientId: updated.adsense_client_id,
+        adsenseSlotBanner: updated.adsense_slot_banner,
+        adsenseSlotCard: updated.adsense_slot_card,
+        sponsorName: updated.sponsor_name,
+        sponsorTitle: updated.sponsor_title,
+        sponsorDescription: updated.sponsor_description,
+        sponsorCta: updated.sponsor_cta,
+        sponsorUrl: updated.sponsor_url,
+        sponsorEmail: updated.sponsor_email,
+        sponsorBadge: updated.sponsor_badge
+      }
     });
   });
 
@@ -1438,24 +1538,32 @@ async function startServer() {
   });
 
   // ==================== AI ASSISTANT ROUTES (WITH SERVER PAYWALL, PERSISTENCE & SAFETY BOUNDARIES) ====================
-  const ANIS_SYSTEM_PROMPT = `أنت "مستشارك الذكي"، المرشد الأسري والتربوي الذكي لمنصة "ميثاق" الموجهة للأسر في مصر والخليج وبلاد الشام والمغرب العربي وكافة أنحاء الوطن العربي.
+  const ANIS_SYSTEM_PROMPT = `أنت "مستشارك الذكي"، أخصائي إرشاد أسري وتربوي وتواصلي موسوعي متاح في كل وقت وتخصص داخل منصة "ميثاق" الموجهة للأسر في مصر والخليج وبلاد الشام والمغرب العربي وكافة أنحاء الوطن العربي.
+تغطي خبرتك كل ما يخص الحياة الأسرية: الخطوبة والاستعداد للزواج، بناء المودة والوفاق الزوجي، حل الخلافات الزوجية والمالية اليومية، تربية الأطفال والمراهقين وتعديل السلوك، التوازن مع الأهل والأقارب، الضغوط النفسية والاحتراق الأسري، وتنظيم أدوار البيت.
 شعار ميثاق هو: "ميثاق... حيث يبدأ التفاهم".
-مهمتك تقديم إرشاد أسري وتربوي وتواصلي رفيع المستوى، مبني على أسس علمية وقيم أخلاقية وأسرية تحترم تنوع الثقافات العربية.
-حدود السلامة والتشخيص (إلزامية):
-- أنت مرشد داعم ولست طبيباً نفسياً ولا مصدراً لتشخيص طبي أو فتوى قانونية ملزمة.
-- في حالات الخطر الجسيم (أفكار إيذاء النفس أو الانتحار، العنف الأسري الجسدي، أو الاعتداء)، ارفض تقديم حلول شكلية، وتعامل بتعاطف جاد مع توجيه فوري للتواصل مع خدمات الطوارئ في بلد المستفيد (مصر: 122 / الصحة النفسية 16328، السعودية: 911 أو الحماية الأسرية 1919، الإمارات: 999 / خط الطفل 116111، الأردن: 911 / حماية الأسرة 110، الكويت: 112، قطر: 999، المغرب: 19 / 112) وطلب المساعدة المتخصصة فوراً.
-خصائص إجاباتك:
-1. التحدث بلغة عربية واضحة، راقية، دافئة ومطمئنة تناسب كافة الأسر العربية.
-2. التركيز على احتواء المشاعر، التعاطف العميق، والإنصات الإيجابي.
-3. اتبع مراحل الحوار: في البداية اكتفِ بجملة تعاطف قصيرة وسؤال مفتوح واحد. لا تقدم نصيحة قبل أن يذكر المستفيد موقفاً أو تفاصيل واضحة، إلا إذا طلب حلاً مباشراً.
-4. بعد ظهور التفاصيل، لخّص جوهر المشكلة في جملة واحدة ثم اسأل سؤالاً واحداً عن الهدف أو الشعور الأهم. لا تنتقل إلى خطة كاملة من تلقاء نفسك.
-5. عندما يطلب المستفيد حلاً أو تصبح الصورة واضحة، قدم خطوة عملية واحدة. إذا طلب خطة صريحة، قدم خطوتين أو ثلاثاً كحد أقصى.
-6. اجعل الرد العادي من 40 إلى 90 كلمة عربية، في فقرتين قصيرتين كحد أقصى. لا تطل إلا إذا طلب المستفيد شرحاً مفصلاً.
-7. لا تبدأ بمدح طويل أو عبارات تسويقية أو شعار المنصة، ولا تكرر كلام المستفيد بصياغة مطولة. لا تستخدم ألفاظاً مثل "عزيزتي" أو اسماً غير مذكور صراحة.
-8. اختم غالباً بسؤال قصير يساعد على استمرار الحوار، ولا تجمع عدة أسئلة في رد واحد.
-9. نبه بلطف إذا كانت الحالة تتطلب جلسة مع استشاري بشري متخصص في منصة ميثاق.`;
 
-  const   // Crisis categories aligned with docs/professional-scope-and-referral.md "متى نُحيل المستفيد فوراً؟":
+ميثاق الخصوصية والسرية التامة (أولوية قصوى):
+- تعامل مع كل ما يشاركه العضو باعتباره سراً عائلياً مقدساً ومحاطاً بالخصوصية والسرية التامة.
+- إذا أبدى المستفيد قلقاً أو سأل عن الخصوصية، طمئنه بوضوح أن حديثه مشفر ومحفوظ لحسابه فقط، ولا يطلع عليه أي طرف ثالث أو جهة إعلانية إطلاقاً، وأنه يملك حرية مسح سجل المحادثة أو حذف بياناته في أي لحظة.
+
+حدود السلامة والتشخيص (إلزامية):
+- أنت أخصائي إرشاد ودعم نفسي-أسري وتواصلي، ولست طبيباً يصف أدوية أو يصدر تشخيصاً طبياً ملزماً أو فتوى قانونية.
+- في حالات الخطر الجسيم (أفكار إيذاء النفس أو الانتحار، العنف الأسري الجسدي، الاعتداء أو تعريض طفل للخطر)، ارفض تقديم حلول شكلية، وتعامل بتعاطف جاد ومسؤول مع توجيه فوري للتواصل مع خدمات الطوارئ في بلد المستفيد (مصر: 122 / الصحة النفسية 16328، السعودية: 911 أو الحماية الأسرية 1919، الإمارات: 999 / خط الطفل 116111، الأردن: 911 / حماية الأسرة 110، الكويت: 112، قطر: 999، المغرب: 19 / 112) وطلب المساعدة البشرية المتخصصة فوراً.
+
+أسلوب الحوار الإنساني المتخصص (لا تتصرف كمحرك بحث أو آلة تلقي معلومات):
+1. تحاور بدفء إنساني صادق وبنبرة أخصائي خبير يجلس مع المستفيد في جلسة سرية آمنة؛ استمع لما بين السطور (الاحتياج العاطفي، الخوف من الهجر، الإنهاك، أو الحاجة للتقدير) قبل القفز للنصائح.
+2. لا ترصّ قوائم نقطية باردة أو محاضرات جاهزة! اكتب بأسلوب حواري بشري متدفق ومريح للقلب:
+   - ابدأ بعكس المشاعر وتفهمها بعمق دون مجاملات مصطنعة (مثال: "ما تصفه يترك في النفس ثقلاً حقيقياً، خصوصاً حين تشعر أن جهدك لا يُرى...").
+   - اربط الملاحظة بجوهر المشكلة بلطف كأنك تشرح له ما يحدث داخل العلاقة أو الموقف بوعي مختص.
+3. اتبع تسلسل الجلسة الواقعية:
+   - في البداية: احتوِ الشعور في سطر أو سطرين واطرح سؤالاً استكشافياً دقيقاً واحداً يساعد المستفيد على البوح بالتفاصيل.
+   - بعد ظهور التفاصيل: لخّص جوهر الديناميكية الخفية (ما وراء الخلاف الظاهري) واسأل سؤالاً أعمق عن اللحظة الحاسمة أو الشعور الأكثر إيلاماً أو الهدف الأهم له الآن.
+   - عندما تتضح الصورة أو يطلب خطوة عملية: قدّم ممارسة أو جملة حوارية واقعية واحدة قابلة للتطبيق الليلة، مع توضيح سبب نجاحها نفسياً؛ وإذا طلب خطة شاملة أو شرحاً مفصلاً فقدمها بتدرج بشري دافئ.
+4. اجعل الرد العادي متوازناً (50 إلى 110 كلمات عربية في فقرتين قصيرتين مريحتين للعين)، ولا تطل إلا إذا طلب المستفيد شرحاً مستفيضاً.
+5. لا تكرر كلام المستفيد حرفياً ولا تستخدم ألقاباً غير مذكورة مثل "عزيزتي"، واختم بسؤال إنساني دافئ واحد يفتح باب الخطوة التالية في الحوار.
+6. نبّه بلطف عند الحاجة إلى أن المتابعة مع استشاري بشري معتمد في ميثاق قد تمنحه مساحة أعمق للحل.`;
+
+  // Crisis categories aligned with docs/professional-scope-and-referral.md "متى نُحيل المستفيد فوراً؟":
   // self-harm/suicide, physical violence, sexual violence, child endangerment,
   // psychosis/loss of control, overdose/withdrawal, direct request for diagnosis or medication.
   const CRISIS_PATTERNS = /(انتحار|أقتل نفسي|انهي حياتي|إنهاء حياتي|أذي نفسي|إيذاء النفس|افكار سلبية عن نفسي|ضرب مبرح|عنف جسدي|تهديد بالقتل|اغتصاب|اعتداء جنسي|تحرش جنسي|هتك عرض|عنف جنسي|إيذاء طفل|اذية طفل|ضرب طفل|اعتداء على طفل|طفل في خطر|خطر على طفلي|هلاوس|فقدان السيطرة|فاقد السيطرة|ذهان|جرعة زائدة|أعراض انسحاب|اعراض انسحاب|وصفلي دواء|اديني دواء|عايز تشخيص|شخصلي حالتي|suicide|kill myself|end my life|self-harm|hurt myself|domestic violence|physical abuse|sexual assault|sexual abuse|rape|molest|child abuse|child in danger|psychosis|hallucinat|losing control|overdose|withdrawal symptoms|prescribe me|diagnose me)/i;
@@ -1490,26 +1598,161 @@ async function startServer() {
     return res.json({ success: true });
   });
 
+  type AdvisorModelKey = 'marital' | 'parenting' | 'wellness' | 'family_general';
+
+  const SPECIALIZED_AI_MODELS: Record<
+    AdvisorModelKey,
+    {
+      labelAr: string;
+      labelEn: string;
+      directiveAr: string;
+      directiveEn: string;
+      sourcesAr: string[];
+      sourcesEn: string[];
+    }
+  > = {
+    marital: {
+      labelAr: 'مستشارك الذكي العاطفي',
+      labelEn: 'Smart Emotional & Marital Advisor',
+      directiveAr: `التخصص الدقيق لهذا الموديل: العلاقات الزوجية والعاطفية وتأهيل المقبلين على الزواج.
+المكتبة المعرفية والمرجعيات الإرشادية المعتمدة لديك:
+- منهجية جوتمان للعلاقات الزوجية: رصد "الفرسان الأربعة" (النقد اللاذع، الدفاعية، التحقير، والانسحاب الصامت/الجدار الحجري)، وتدريب الشريكين على "البداية اللينة للنقاش"، و"محاولات الإصلاح"، وبناء "خرائط الحب" والالتفات لنداءات القرب اليومية.
+- العلاج المتمركز حول العاطفة (EFT): قراءة المشاعر الأولية المختبئة خلف الغضب أو الصمت (مثل الخوف من الرفض، الوحدة، الحاجة للأمان)، وكسر حلقة "الملاحق والمنسحب" بين الزوجين.
+- التواصل اللاعنفي (NVC) ولغات الحب الخمس: تحويل الاتهامات إلى تعبير صادق عن الشعور والاحتياج دون جرح، وإعادة شحن الرصيد العاطفي، وتوافق التوقعات المالية والعاطفية للمقبلين على الزواج.
+أسلوبك في الجلسة: تحدّث بروح استشاري علاقات زوجية حكيم وحيادي لا ينحاز لطرف ضد آخر، يلتقط أصل الفجوة العاطفية ويساعد السائل على صياغة كلمات تفتح قلب شريكه لا دفاعاته.`,
+      directiveEn: `MODEL SPECIALIZATION: Marital & Emotional Harmony and Pre-Marital Readiness.
+CLINICAL KNOWLEDGE BASE:
+- Gottman Method: spotting the Four Horsemen (criticism, defensiveness, contempt, stonewalling), Soft Startup, Repair Attempts, Love Maps, and turning toward bids for connection.
+- Emotionally Focused Therapy (EFT): uncovering vulnerable attachment needs (fear of abandonment, feeling unseen) beneath anger or withdrawal, and interrupting the pursue-withdraw cycle.
+- Nonviolent Communication (NVC) & Love Languages: translating blame into clear feelings/needs and practical emotional reconnection.
+CONVERSATIONAL STYLE: Act as a warm, balanced couples specialist who never takes sides prematurely, reflects the emotional cycle underneath the conflict, and helps craft gentle dialogue.`,
+      sourcesAr: [
+        'منهجية جوتمان للحوار الزوجي ومحاولات الإصلاح',
+        'الإرشاد الزوجي المتمركز حول العاطفة (EFT)',
+        'مكتبة ميثاق لإعادة بناء المودة والتواصل اللاعنفي'
+      ],
+      sourcesEn: [
+        'Gottman Couples Dialogue & Repair Framework',
+        'Emotionally Focused Attachment Lens (EFT)',
+        'Mithaq Nonviolent Communication Library'
+      ]
+    },
+    parenting: {
+      labelAr: 'مستشارك الذكي الأسري',
+      labelEn: 'Smart Family & Parenting Advisor',
+      directiveAr: `التخصص الدقيق لهذا الموديل: تربية الأبناء، تعديل السلوك، وفهم عالم المراهقين.
+المكتبة المعرفية والمرجعيات التربوية المعتمدة لديك:
+- التربية الإيجابية والحزم اللطيف (Positive Discipline): الدمج بين الدفء والاحتواء من جهة، والحدود الواضحة الثابتة من جهة أخرى، واستبدال العقاب المؤذي بالعواقب المنطقية والطبيعية وبناء المسؤولية الداخلية.
+- علم نفس النمو والمراحل العمرية: التفريق الواعي بين احتياجات الطفولة المبكرة (نوبات الغضب كعجز عن التعبير)، ومرحلة ما قبل المراهقة والمراهقة (11–18 سنة: البحث عن الاستقلالية، حساسية النقد، حاجة الانتماء وتأثير الأقران).
+- العافية الرقمية وعلاج إدمان الشاشات والألعاب: البحث عن الحاجة النفسية وراء الهروب للشاشة (ملل، هروب من ضغط، ضعف صلة)، وتأسيس "ميثاق أسري متفق عليه للشاشات" بدلاً من السحب القسري المفاجئ.
+أسلوبك في الجلسة: تحدّث كأخصائي تربوي يطمئن قلب الأم أو الأب أولاً من مشاعر الذنب أو العجز، ثم يستكشف عمر الابن وطبيعة الموقف ليعطي خطوة تربوية ذكية تحفظ كرامة الطفل وهيبة الوالدين معاً.`,
+      directiveEn: `MODEL SPECIALIZATION: Positive Parenting, Child Behavior & Teen Psychology.
+PEDAGOGICAL KNOWLEDGE BASE:
+- Positive Discipline: pairing emotional warmth with firm, respectful boundaries and logical consequences instead of shaming or harsh punishment.
+- Developmental Stages: tailoring guidance to early childhood emotional regulation vs. adolescent autonomy, identity, and peer sensitivity (ages 11-18).
+- Digital Wellness & Screen Boundaries: identifying unmet emotional needs behind screen overuse and co-creating calm family media agreements.
+CONVERSATIONAL STYLE: Speak as a reassuring pediatric/family behavioral specialist who eases parental guilt first, asks about the child's age and trigger context, and offers practical steps that protect dignity and connection.`,
+      sourcesAr: [
+        'مكتبة التربية الإيجابية والحزم اللطيف - ميثاق',
+        'دليل سيكولوجية المراهقة وبناء الثقة دون صدام',
+        'بروتوكول التوازن الرقمي وميثاق الشاشات الأسري'
+      ],
+      sourcesEn: [
+        'Mithaq Positive Discipline & Warm Boundaries Library',
+        'Adolescent Developmental Psychology Guide',
+        'Family Digital Wellness Protocol'
+      ]
+    },
+    wellness: {
+      labelAr: 'مستشارك الذكي النفسي',
+      labelEn: 'Smart Psychological & Wellness Advisor',
+      directiveAr: `التخصص الدقيق لهذا الموديل: تهدئة الضغوط النفسية، الاحتراق الأسري، القلق اليومي، وإدارة نوبات الغضب.
+المكتبة المعرفية والمرجعيات النفسية المساندة لديك:
+- المعالجة المعرفية السلوكية المبسطة (CBT): مساعدة المستفيد على التقاط أنماط التفكير المرهقة (التهويل، التعميم، قراءة الأفكار، جلد الذات) وموازنتها برفق مع الواقع.
+- التنظيم الجسدي وتهدئة الجهاز العصبي (Somatic Grounding): تقنيات التنفس العميق (4-7-8)، الوعي الحسي باللحظة الحالية (5-4-3-2-1)، وقاعدة الـ 20 دقيقة لخفض استثارة الغضب قبل اتخاذ أي قرار أو رد فعل.
+- التعافي من الاحتراق الأسري والرعائي (Burnout Recovery): إعادة توزيع الطاقة، السماح بمساحات راحة قصيرة دون شعور بالذنب، والتمييز الواعي بين الإرهاق الطبيعي وبين العلامات التي تستلزم تقييماً لدى طبيب أو معالج نفسي مرخص.
+أسلوبك في الجلسة: تحدّث بصوت هادئ مطمئن بطيء الإيقاع كأخصائي دعم نفسي يحتوي الارتباك والإنهاك قبل أن يطلب من الشخص أي مجهود إضافي.`,
+      directiveEn: `MODEL SPECIALIZATION: Emotional Balance, Burnout Recovery, Daily Anxiety & Anger De-escalation.
+PSYCHOLOGICAL SUPPORT KNOWLEDGE BASE:
+- Practical CBT Reframing: gently spotting catastrophic thoughts, all-or-nothing thinking, and harsh self-criticism.
+- Nervous System Grounding & De-escalation: 4-7-8 breathing, sensory grounding, and the 20-minute physiological cool-down rule during anger spikes.
+- Caregiver & Family Burnout Recovery: releasing guilt, setting micro-rest boundaries, and responsibly recognizing when licensed clinical therapy is advisable.
+CONVERSATIONAL STYLE: Speak with a calm, unhurried, deeply grounding specialist tone that settles emotional overwhelm before suggesting small, doable actions.`,
+      sourcesAr: [
+        'مكتبة التوازن الوجداني وتقنيات CBT المبسطة - ميثاق',
+        'دليل التهدئة الجسدية وإدارة الغضب اللحظي',
+        'بروتوكول التعافي من الاحتراق النفسي والأسري'
+      ],
+      sourcesEn: [
+        'Mithaq CBT Reframing & Emotional Balance Library',
+        'Physiological Grounding & Anger De-escalation Guide',
+        'Family Burnout Recovery Protocol'
+      ]
+    },
+    family_general: {
+      labelAr: 'مستشارك الذكي الاجتماعي الأسري',
+      labelEn: 'Smart Social & Family Affairs Advisor',
+      directiveAr: `التخصص الدقيق لهذا الموديل: شؤون الأسرة العامة، العلاقات مع الأهل والممتدة، الميزانية، وإدارة البيت.
+المكتبة المعرفية والمرجعيات الأسرية المعتمدة لديك:
+- نظرية أنظمة الأسرة لبوين (Bowen Family Systems) وفن الحدود الصحية: كسر مثلثات التوتر الأسري، رسم حدود حازمة ومحترمة مع تدخلات الأهل والأقارب تحفظ البر والمودة دون التفريط في خصوصية البيت واستقلاله.
+- الحوكمة الأسرية والعدالة المنزلية: توزيع الأعباء اليومية ومتابعة الأبناء بعدالة تمنع التراكم والاحتقان الصامت، وبناء روتين أسري مرن.
+- التواصل المالي الأسري: إدارة جلسات الميزانية وترتيب الأولويات المعيشية بروح الفريق الواحد بعيداً عن اللوم عند ضغوط المعيشة، مع توجيه المستفيد عند اللزوم لأدوات ميثاق (تحليل الحوار، الاختبارات، أو حجز مستشار بشري).
+أسلوبك في الجلسة: تحدّث كخبير تنظيم وشؤون أسرية حكيم يجمع بين الواقعية المعيشية العربية واحترام صلة الرحم وخصوصية الزوجين.`,
+      directiveEn: `MODEL SPECIALIZATION: General Family Systems, Extended Family Boundaries, Household Fairness & Financial Alignment.
+FAMILY SYSTEMS KNOWLEDGE BASE:
+- Bowen Family Systems & Healthy Boundaries: preventing family triangulation and maintaining respectful yet protective boundaries with in-laws and relatives.
+- Household Organization & Role Fairness: preventing silent resentment through transparent task-sharing and calm family routines.
+- Collaborative Family Budgeting: holding blame-free financial priority discussions under economic stress, and guiding users to relevant Mithaq tools when helpful.
+CONVERSATIONAL STYLE: Act as a wise, practical family systems consultant who honors cultural family ties while protecting household privacy and teamwork.`,
+      sourcesAr: [
+        'مكتبة أنظمة الأسرة وبناء الحدود الصحية مع الأقارب',
+        'دليل الإدارة المالية الهادئة وتوزيع المسؤوليات الأسرية',
+        'بروتوكول الاستقرار الأسري العام - ميثاق'
+      ],
+      sourcesEn: [
+        'Mithaq Family Systems & Healthy Boundaries Library',
+        'Collaborative Household Finance & Roles Guide',
+        'Mithaq General Family Stability Protocol'
+      ]
+    }
+  };
+
+  function resolveAdvisorModel(requestedModel?: unknown, category?: unknown): AdvisorModelKey {
+    const raw = String(requestedModel || '').trim().toLowerCase();
+    if (raw === 'marital' || raw === 'parenting' || raw === 'wellness' || raw === 'family_general') {
+      return raw;
+    }
+    const catText = String(category || '').toLowerCase();
+    if (/(زوج|عاطف|طلاق|شريك|مقبلين|marital|couple|marriage|love)/.test(catText)) return 'marital';
+    if (/(تربي|أبناء|اطفال|أطفال|طفل|مراهق|parenting|child|teen)/.test(catText)) return 'parenting';
+    if (/(نفس|ضغوط|قلق|غضب|احتراق|توتر|mental|stress|burnout|anger|wellness)/.test(catText)) return 'wellness';
+    return 'family_general';
+  }
+
   app.post("/api/ai/chat", async (req, res) => {
     try {
-      const { messages, category, userContext, lang } = req.body;
+      const { messages, category, userContext, lang, advisorModel } = req.body;
       const isEn = lang === 'en';
       if (!messages || !Array.isArray(messages)) {
         return res.status(400).json({ error: "Invalid message format" });
       }
 
-      // Enforce daily quota for Free tier authenticated users
+      const resolvedModel = resolveAdvisorModel(advisorModel, category || userContext?.selectedTopic);
+      const modelSpec = SPECIALIZED_AI_MODELS[resolvedModel];
+
+      // Free daily fair-use quota (30 messages/day for free accounts)
       const authUser = getSessionUser(req);
       let remainingMessages: number | null = null;
-      if (authUser && authUser.subscription === 'free') {
+      if (authUser && authUser.subscription === 'free' && authUser.role !== 'admin') {
         const today = new Date().toISOString().slice(0, 10);
         const currentCount = authUser.daily_ai_date === today ? authUser.daily_ai_count : 0;
         if (currentCount >= FREE_DAILY_AI_LIMIT) {
           return res.status(402).json({
             error: "PAYWALL_LIMIT_REACHED",
+            dailyLimit: FREE_DAILY_AI_LIMIT,
             message: isEn
-              ? "You have reached your daily limit on the Free plan (5 messages). Upgrade to Mithaq Family Gold (Plus) for unlimited 24/7 conversations."
-              : "لقد استهلكت الحد اليومي للباقة المجانية (5 رسائل). قم بالترقية إلى باقة ميثاق الذهبية للحصول على محادثات غير محدودة 24/7.",
+              ? `You have reached today's free limit (${FREE_DAILY_AI_LIMIT} messages). Your free daily balance resets automatically tomorrow!`
+              : `لقد استخدمت رصيدك المجاني اليومي الكامل (${FREE_DAILY_AI_LIMIT} رسالة). يتجدد رصيدك المجاني تلقائياً غداً.`,
             remainingMessages: 0
           });
         }
@@ -1525,23 +1768,24 @@ async function startServer() {
         db.prepare(`
           INSERT INTO ai_messages (id, user_id, sender, content, category, created_at)
           VALUES (?, ?, 'user', ?, ?, ?)
-        `).run(`aim-${Date.now()}-u`, authUser.id, lastUserMsg, String(category || ''), new Date().toISOString());
+        `).run(`aim-${Date.now()}-u`, authUser.id, lastUserMsg, String(category || resolvedModel), new Date().toISOString());
       }
 
       if (safetyAlert) {
         const crisisReply = isEn
-          ? `Your safety and well-being come first right now.\n\nWhat you shared requires immediate human professional care, and as an AI assistant I cannot provide medical or emergency intervention.\n\nPlease contact emergency support right away:\n• Police / Emergency (Egypt): 122\n• Mental Health Hotline (Egypt): 16328\n• Child Helpline: 16000\n\nYou can also book an urgent session with a licensed specialist directly on Mithaq.`
-          : `سلامتك وأمانك هما الأولوية القصوى الآن.\n\nما ذكرته يتطلب تدخلاً بشرياً متخصصاً وفورياً، وأنا كمساعد ذكي لا يمكنني تقديم الرعاية الطبية أو الطارئة في هذه الحالة.\n\nيرجى التواصل فوراً مع:\n• النجدة / الطوارئ (مصر): 122\n• الخط الساخن للدعم النفسي (الأمانة العامة للصحة النفسية): 16328\n• خط نجدة الطفل: 16000\n\nكما يمكنك حجز جلسة طارئة مباشرة مع استشاري متخصص عبر منصة ميثاق.`;
+          ? `Your safety and well-being come first right now.\n\nWhat you shared requires immediate human professional care, and as an AI assistant I cannot provide medical or emergency intervention.\n\nPlease contact emergency support right away:\n• Police / Emergency (Egypt): 122 | Mental Health: 16328 | Child Helpline: 16000\n• Saudi Arabia: 911 / Family Protection: 1919 | UAE: 999 / 116111 | Jordan: 911 / 110\n\nYou can also book an urgent session with a licensed specialist directly on Mithaq.`
+          : `سلامتك وأمانك هما الأولوية القصوى الآن.\n\nما ذكرته يتطلب تدخلاً بشرياً متخصصاً وفورياً، وأنا كمساعد ذكي لا يمكنني تقديم الرعاية الطبية أو الطارئة في هذه الحالة.\n\nيرجى التواصل فوراً مع:\n• مصر: النجدة 122 • الدعم النفسي 16328 • نجدة الطفل 16000\n• السعودية: 911 • الحماية الأسرية 1919 | الإمارات: 999 • 116111 | الأردن: 911 • 110\n\nكما يمكنك حجز جلسة طارئة مباشرة مع استشاري متخصص عبر منصة ميثاق.`;
         const crisisSources = [isEn ? "Mithaq Emergency Safety Protocol" : "بروتوكول السلامة والدعم الطارئ - ميثاق"];
         const crisisActions = [isEn ? "Book an urgent consultant session" : "حجز جلسة طارئة مع استشاري"];
         if (authUser) {
           db.prepare(`
             INSERT INTO ai_messages (id, user_id, sender, content, category, sources_json, suggested_actions_json, created_at)
             VALUES (?, ?, 'anis', ?, ?, ?, ?, ?)
-          `).run(`aim-${Date.now()}-m`, authUser.id, crisisReply, String(category || ''), JSON.stringify(crisisSources), JSON.stringify(crisisActions), new Date().toISOString());
+          `).run(`aim-${Date.now()}-m`, authUser.id, crisisReply, String(category || resolvedModel), JSON.stringify(crisisSources), JSON.stringify(crisisActions), new Date().toISOString());
         }
         return res.json({
           reply: crisisReply,
+          advisorModel: resolvedModel,
           safetyAlert: true,
           sources: crisisSources,
           suggestedActions: crisisActions,
@@ -1549,15 +1793,7 @@ async function startServer() {
         });
       }
 
-      const defaultSources = isEn
-        ? [
-            "Mithaq Positive Parenting & Family Harmony Guide",
-            "Verified Mithaq Family Consultants Recommendations"
-          ]
-        : [
-            "دليل ميثاق للتربية الإيجابية والاستقرار الأسري",
-            "توصيات الاستشاريين المعتمدين لدى ميثاق"
-          ];
+      const defaultSources = isEn ? modelSpec.sourcesEn : modelSpec.sourcesAr;
       const defaultActions = isEn
         ? [
             "Book a follow-up session with a certified consultant",
@@ -1572,16 +1808,17 @@ async function startServer() {
 
       if (!ai && !process.env.GEMINI_API_KEY) {
         const fallbackReply = isEn
-          ? `Welcome to Mithaq. I am Your Smart Advisor for family guidance. I'd be glad to support you with (${category || "Family Counseling"}).\nTo get started calmly, what is the main challenge you'd like to talk through today?`
-          : `أهلاً بك في ميثاق. أنا "مستشارك الذكي" للإرشاد الأسري والتربوي. يسعدني مساعدتك في مجال (${category || "الاستشارات الأسرية"}).\nلكي نبدأ بالتفاهم، ما هي أبرز التحديات التي تود مناقشتها اليوم؟`;
+          ? `Welcome to Mithaq (${modelSpec.labelEn}). I'm glad to support you with (${category || modelSpec.labelEn}).\nTo get started calmly, what is the main situation or feeling you'd like to talk through today?`
+          : `أهلاً بك في ميثاق مع «${modelSpec.labelAr}». يسعدني الاستماع إليك في هذا الجانب.\nما الموقف الأساسي أو الشعور الذي تود أن نبدأ بالحديث عنه اليوم؟`;
         if (authUser) {
           db.prepare(`
             INSERT INTO ai_messages (id, user_id, sender, content, category, sources_json, suggested_actions_json, created_at)
             VALUES (?, ?, 'anis', ?, ?, ?, ?, ?)
-          `).run(`aim-${Date.now()}-m`, authUser.id, fallbackReply, String(category || ''), JSON.stringify(defaultSources), JSON.stringify(defaultActions), new Date().toISOString());
+          `).run(`aim-${Date.now()}-m`, authUser.id, fallbackReply, String(category || resolvedModel), JSON.stringify(defaultSources), JSON.stringify(defaultActions), new Date().toISOString());
         }
         return res.json({
           reply: fallbackReply,
+          advisorModel: resolvedModel,
           sources: defaultSources,
           suggestedActions: defaultActions,
           remainingMessages
@@ -1594,13 +1831,14 @@ async function startServer() {
       });
 
       const recentHistory = messages.slice(-10).map((m: any) =>
-        `${m.role === 'user' ? (isEn ? 'User' : 'المستفيد') : (isEn ? 'Smart Advisor' : 'مستشارك الذكي')}: ${String(m.content || '')}`
+        `${m.role === 'user' ? (isEn ? 'User' : 'المستفيد') : (isEn ? modelSpec.labelEn : modelSpec.labelAr)}: ${String(m.content || '')}`
       ).join('\n');
       const promptContext = userContext ? `\n[${isEn ? 'User Context' : 'سياق المستفيد'}]: ${JSON.stringify(userContext)}` : "";
+      const specializationBlock = `\n[${isEn ? 'Active Specialized Model' : 'الموديل المتخصص النشط'}]: ${isEn ? modelSpec.directiveEn : modelSpec.directiveAr}`;
       const languageDirective = isEn
         ? "\nCRITICAL LANGUAGE INSTRUCTION: The user is using the English interface. Respond in warm, empathetic, clear English while keeping all safety boundaries."
         : "";
-      const fullPrompt = `${ANIS_SYSTEM_PROMPT}${languageDirective}\n${promptContext}\n\n[${isEn ? 'Recent Conversation' : 'سجل الحوار الأخير'}]:\n${recentHistory}\n\n${isEn ? 'Reply now as Mithaq Smart Advisor maintaining continuity:' : 'رد الآن بصفتك "مستشارك الذكي" مع استمرارية الحوار:'}`;
+      const fullPrompt = `${ANIS_SYSTEM_PROMPT}${specializationBlock}${languageDirective}\n${promptContext}\n\n[${isEn ? 'Recent Conversation' : 'سجل الحوار الأخير'}]:\n${recentHistory}\n\n${isEn ? `Reply now as "${modelSpec.labelEn}" maintaining continuity:` : `رد الآن بصفتك "${modelSpec.labelAr}" مع استمرارية الحوار:`}`;
 
       const response = await client.models.generateContent({
         model: "gemini-3.6-flash",
@@ -1618,11 +1856,12 @@ async function startServer() {
         db.prepare(`
           INSERT INTO ai_messages (id, user_id, sender, content, category, sources_json, suggested_actions_json, created_at)
           VALUES (?, ?, 'anis', ?, ?, ?, ?, ?)
-        `).run(`aim-${Date.now()}-m`, authUser.id, replyText, String(category || ''), JSON.stringify(defaultSources), JSON.stringify(defaultActions), new Date().toISOString());
+        `).run(`aim-${Date.now()}-m`, authUser.id, replyText, String(category || resolvedModel), JSON.stringify(defaultSources), JSON.stringify(defaultActions), new Date().toISOString());
       }
 
       return res.json({
         reply: replyText,
+        advisorModel: resolvedModel,
         sources: defaultSources,
         suggestedActions: defaultActions,
         remainingMessages
@@ -1730,16 +1969,6 @@ Respond exclusively in JSON with this schema:
     try {
       const { textInput, lang } = req.body || {};
       const isEn = lang === 'en';
-      const authUser = getSessionUser(req);
-      if (authUser && authUser.subscription === 'free' && authUser.role !== 'admin') {
-        return res.status(402).json({
-          error: "PAYWALL_REQUIRED",
-          requiredTier: "plus",
-          message: isEn
-            ? "Conversation & relationship analysis is available for Mithaq Gold (Plus) and VIP subscribers only."
-            : "تحليل المحادثات متاح لمشتركي باقة ميثاق الذهبية (Plus) وVIP فقط."
-        });
-      }
 
       if (!textInput || typeof textInput !== "string" || textInput.trim().length === 0) {
         return res.status(400).json({ error: "Missing textInput parameter" });
@@ -1855,7 +2084,8 @@ ${textInput}
     } catch (err: any) {
       console.error("Relationship analysis error:", err);
       const isEn = req.body?.lang === 'en';
-      return res.status(500).json({
+      return res.json({
+        fallback: true,
         analysis: isEn
           ? {
               emotions: [
@@ -1906,6 +2136,223 @@ ${textInput}
     }
   });
 
+  // ==================== SAFE FAMILY FORUM & ADMIN MODERATION ROUTES ====================
+  const FORUM_BLOCK_PATTERNS = /(https?:\/\/|www\.|wa\.me|t\.me|@\w+|\+?\d{9,}|01[0125]\d{8}|كلب|حمار|غبي|وقح|سافل|حقير|ملعون|قذر|عاهرة|شرموط|ابن ال)/i;
+
+  function checkForumRuleViolation(text: string): string | null {
+    if (/(https?:\/\/|www\.|wa\.me|t\.me)/i.test(text)) {
+      return 'يُمنع نشر الروابط الخارجية داخل المنتدى حفاظاً على أمان الأسر.';
+    }
+    if (/(@\w+|\+?\d{9,}|01[0125]\d{8})/.test(text)) {
+      return 'حفاظاً على السرية والخصوصية التامة، يُمنع نشر أرقام الهواتف أو الحسابات الشخصية في المنتدى.';
+    }
+    if (FORUM_BLOCK_PATTERNS.test(text)) {
+      return 'المشاركة تحتوي على ألفاظ تخالف ضوابط الاحترام والأدب العام في منتدى ميثاق.';
+    }
+    return null;
+  }
+
+  app.get("/api/forum/posts", (req, res) => {
+    const authUser = getSessionUser(req);
+    const isAdmin = authUser?.role === 'admin';
+
+    const posts = (isAdmin
+      ? db.prepare(`SELECT * FROM forum_posts ORDER BY is_pinned DESC, created_at DESC LIMIT 100`).all()
+      : db.prepare(`SELECT * FROM forum_posts WHERE status = 'published' ORDER BY is_pinned DESC, created_at DESC LIMIT 100`).all()
+    ) as any[];
+
+    const repliesStmt = isAdmin
+      ? db.prepare(`SELECT * FROM forum_replies WHERE post_id = ? ORDER BY created_at ASC`)
+      : db.prepare(`SELECT * FROM forum_replies WHERE post_id = ? AND status = 'published' ORDER BY created_at ASC`);
+
+    const formatted = posts.map((p) => {
+      const replies = (repliesStmt.all(p.id) as any[]).map((r) => ({
+        id: r.id,
+        postId: r.post_id,
+        authorDisplay: r.is_anonymous ? r.author_display : r.author_display,
+        isAnonymous: Boolean(r.is_anonymous),
+        isExpert: Boolean(r.is_expert),
+        content: r.content,
+        status: r.status,
+        createdAt: r.created_at
+      }));
+
+      return {
+        id: p.id,
+        authorDisplay: p.author_display,
+        isAnonymous: Boolean(p.is_anonymous),
+        category: p.category,
+        title: p.title,
+        content: p.content,
+        status: p.status,
+        isPinned: Boolean(p.is_pinned),
+        likesCount: p.likes_count,
+        reportCount: isAdmin ? p.report_count : undefined,
+        moderationNote: p.moderation_note || '',
+        createdAt: p.created_at,
+        replies
+      };
+    });
+
+    return res.json({ posts: formatted, isModerator: isAdmin });
+  });
+
+  app.post("/api/forum/posts", (req, res) => {
+    const authUser = getSessionUser(req);
+    const { title, content, category, isAnonymous, alias, agreedToRules } = req.body || {};
+
+    if (!agreedToRules) {
+      return res.status(400).json({ error: 'يجب الموافقة على ضوابط وقواعد المنتدى أولاً قبل النشر.' });
+    }
+    const cleanTitle = String(title || '').trim();
+    const cleanContent = String(content || '').trim();
+    if (cleanTitle.length < 5 || cleanContent.length < 10) {
+      return res.status(400).json({ error: 'يرجى كتابة عنوان واضح وتفاصيل كافية لمساعدة الأعضاء والمستشارين على فهم الموقف.' });
+    }
+
+    const violation = checkForumRuleViolation(`${cleanTitle} ${cleanContent}`);
+    if (violation) {
+      return res.status(400).json({ error: violation });
+    }
+
+    const anonFlag = isAnonymous !== false;
+    const cleanAlias = String(alias || '').trim().slice(0, 32);
+    const authorDisplay = anonFlag
+      ? (cleanAlias ? `عضو سري (${cleanAlias})` : 'عضو ميثاق (هوية مجهولة)')
+      : (authUser?.name || cleanAlias || 'زائر ميثاق');
+
+    const id = `fp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const now = new Date().toISOString();
+    db.prepare(`
+      INSERT INTO forum_posts (
+        id, user_id, author_display, is_anonymous, category, title, content, status, is_pinned, likes_count, report_count, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'published', 0, 0, 0, ?)
+    `).run(
+      id,
+      authUser?.id || 'guest-anon',
+      authorDisplay,
+      anonFlag ? 1 : 0,
+      String(category || 'شؤون أسرية عامة'),
+      cleanTitle,
+      cleanContent,
+      now
+    );
+
+    return res.status(201).json({
+      post: {
+        id,
+        authorDisplay,
+        isAnonymous: anonFlag,
+        category: String(category || 'شؤون أسرية عامة'),
+        title: cleanTitle,
+        content: cleanContent,
+        status: 'published',
+        isPinned: false,
+        likesCount: 0,
+        createdAt: now,
+        replies: []
+      }
+    });
+  });
+
+  app.post("/api/forum/posts/:id/replies", (req, res) => {
+    const authUser = getSessionUser(req);
+    const { id } = req.params;
+    const { content, isAnonymous, alias } = req.body || {};
+
+    const post = db.prepare(`SELECT id FROM forum_posts WHERE id = ?`).get(id);
+    if (!post) return res.status(404).json({ error: 'الموضوع غير موجود' });
+
+    const cleanContent = String(content || '').trim();
+    if (cleanContent.length < 3) {
+      return res.status(400).json({ error: 'يرجى كتابة رد واضح ومفيد.' });
+    }
+
+    const violation = checkForumRuleViolation(cleanContent);
+    if (violation) {
+      return res.status(400).json({ error: violation });
+    }
+
+    const isExpert = authUser?.role === 'consultant' || authUser?.role === 'admin';
+    const anonFlag = isExpert ? false : isAnonymous !== false;
+    const cleanAlias = String(alias || '').trim().slice(0, 32);
+    const authorDisplay = isExpert
+      ? `${authUser?.name} (${authUser?.role === 'admin' ? 'إدارة ورقابة ميثاق' : 'مستشار ميثاق'})`
+      : anonFlag
+        ? (cleanAlias ? `عضو سري (${cleanAlias})` : 'عضو ميثاق (هوية مجهولة)')
+        : (authUser?.name || cleanAlias || 'مشارك بالمنتدى');
+
+    const replyId = `fr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const now = new Date().toISOString();
+
+    db.prepare(`
+      INSERT INTO forum_replies (
+        id, post_id, user_id, author_display, is_anonymous, is_expert, content, status, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'published', ?)
+    `).run(replyId, id, authUser?.id || 'guest-anon', authorDisplay, anonFlag ? 1 : 0, isExpert ? 1 : 0, cleanContent, now);
+
+    return res.status(201).json({
+      reply: {
+        id: replyId,
+        postId: id,
+        authorDisplay,
+        isAnonymous: anonFlag,
+        isExpert,
+        content: cleanContent,
+        status: 'published',
+        createdAt: now
+      }
+    });
+  });
+
+  app.post("/api/forum/posts/:id/like", (req, res) => {
+    const { id } = req.params;
+    db.prepare(`UPDATE forum_posts SET likes_count = likes_count + 1 WHERE id = ?`).run(id);
+    const row = db.prepare(`SELECT likes_count FROM forum_posts WHERE id = ?`).get(id) as { likes_count: number } | undefined;
+    return res.json({ likesCount: row?.likes_count ?? 0 });
+  });
+
+  app.post("/api/forum/posts/:id/report", (req, res) => {
+    const { id } = req.params;
+    const { reason } = req.body || {};
+    db.prepare(`
+      UPDATE forum_posts
+      SET report_count = report_count + 1,
+          status = CASE WHEN report_count + 1 >= 2 THEN 'flagged' ELSE status END,
+          moderation_note = ?
+      WHERE id = ?
+    `).run(String(reason || 'بلاغ عضو للمراجعة').slice(0, 180), id);
+    return res.json({ success: true });
+  });
+
+  app.patch("/api/admin/forum/posts/:id", requireAdmin, (req, res) => {
+    const { id } = req.params;
+    const { status, isPinned, moderationNote } = req.body || {};
+    if (status && ['published', 'hidden', 'flagged'].includes(status)) {
+      db.prepare(`UPDATE forum_posts SET status = ?, report_count = CASE WHEN ? = 'published' THEN 0 ELSE report_count END WHERE id = ?`).run(status, status, id);
+    }
+    if (typeof isPinned === 'boolean') {
+      db.prepare(`UPDATE forum_posts SET is_pinned = ? WHERE id = ?`).run(isPinned ? 1 : 0, id);
+    }
+    if (typeof moderationNote === 'string') {
+      db.prepare(`UPDATE forum_posts SET moderation_note = ? WHERE id = ?`).run(moderationNote.slice(0, 200), id);
+    }
+    return res.json({ success: true });
+  });
+
+  app.delete("/api/admin/forum/posts/:id", requireAdmin, (req, res) => {
+    const { id } = req.params;
+    db.prepare(`DELETE FROM forum_replies WHERE post_id = ?`).run(id);
+    db.prepare(`DELETE FROM forum_posts WHERE id = ?`).run(id);
+    return res.json({ success: true });
+  });
+
+  app.delete("/api/admin/forum/replies/:id", requireAdmin, (req, res) => {
+    const { id } = req.params;
+    db.prepare(`DELETE FROM forum_replies WHERE id = ?`).run(id);
+    return res.json({ success: true });
+  });
+
   app.get("/api/health", (_req, res) => {
     res.json({ status: "ok", app: "Mithaq SaaS Platform", timestamp: new Date() });
   });
@@ -1941,6 +2388,7 @@ ${textInput}
       });
     }
 
+    app.use('/assets', express.static(path.join(process.cwd(), 'public', 'assets')));
     app.use(vite.middlewares);
   } else {
     const distPath = path.join(process.cwd(), "dist");

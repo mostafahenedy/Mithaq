@@ -11,13 +11,15 @@ import {
   Star
 } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
+import { MithaqIntroReel } from './MithaqIntroReel';
 
 interface LandingPageProps {
   onStartApp: () => void;
+  onNavigateToTab?: (tabId: string) => void;
 }
 
-export const LandingPage: React.FC<LandingPageProps> = ({ onStartApp }) => {
-  const { isAr, tx, formatPrice } = useLanguage();
+export const LandingPage: React.FC<LandingPageProps> = ({ onStartApp, onNavigateToTab }) => {
+  const { isAr, tx } = useLanguage();
 
   return (
     <div className="space-y-16 pb-12">
@@ -73,6 +75,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onStartApp }) => {
           </div>
         </div>
       </section>
+
+      {/* Audio-Visual Intro Reel + Services Directory */}
+      <MithaqIntroReel
+        onStartAction={onStartApp}
+        onNavigateToTab={(tabId) => (onNavigateToTab ? onNavigateToTab(tabId) : onStartApp())}
+      />
 
       {/* Main Core Features Grid */}
       <section className="space-y-8">
@@ -135,54 +143,56 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onStartApp }) => {
         </div>
       </section>
 
-      {/* Pricing Subscription Plans */}
+      {/* 100% Free Public Access & Sponsorship Readiness Section */}
       <section className="space-y-8 bg-slate-50 dark:bg-white/5 p-8 sm:p-12 rounded-3xl border border-slate-200 dark:border-slate-800">
         <div className="text-center space-y-2">
           <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
-            {tx('خطط العضوية والاشتراك الأسري', 'Family Membership Plans')}
+            {tx('خدمة مجتمعية مجانية بالكامل للأسرة العربية', '100% Free Public Platform for Arab Families')}
           </h2>
-          <p className="text-xs text-slate-500">
-            {tx('اختر الخطة المناسبة لاحتياجات أسرتك وراحتكم.', 'Choose the plan that best fits your family needs.')}
+          <p className="text-xs sm:text-sm text-slate-500 max-w-2xl mx-auto">
+            {tx(
+              'جميع الأدوات الرقمية وموديلات الذكاء الاصطناعي المتخصصة مفتوحة مجاناً للجميع، بدعم من المساحات الإعلانية والشراكات المسؤولة.',
+              'All digital family tools and 4 specialized AI advisors are open completely free to everyone, sustained by ethical advertising and sponsors.'
+            )}
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 max-w-3xl mx-auto gap-6">
-
-          <div className="p-6 rounded-3xl bg-white dark:bg-[#122625] border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
-            <h3 className="font-extrabold text-lg text-slate-900 dark:text-white">
-              {tx('العضوية الأساسية', 'Starter Membership')}
-            </h3>
-            <div className="flex items-baseline gap-1">
-              <span className="text-3xl font-black text-[#0F5C5A] dark:text-[#C89B3C]">{tx('مجاناً', 'Free')}</span>
-            </div>
-            <ul className="space-y-2 text-xs text-slate-600 dark:text-slate-300">
-              <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-500" /> {tx('دخول استشارات مستشارك الذكي (محدودة)', 'Access to Smart Advisor AI guidance (5/day)')}</li>
-              <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-500" /> {tx('قراءة المقالات ودليل التربية', 'Articles & Positive Parenting Guide')}</li>
-              <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-500" /> {tx('حجز جلسات استشارية بأسعارها المعتادة', 'Standard-rate specialist session booking')}</li>
-            </ul>
-            <button onClick={onStartApp} className="w-full py-3 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-bold text-xs">
-              {tx('بدء الاستخدام المجاني', 'Start Free')}
-            </button>
-          </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 max-w-4xl mx-auto gap-6">
 
           <div className="p-6 rounded-3xl bg-[#0F5C5A] text-white border-2 border-[#C89B3C] shadow-xl space-y-4 relative">
             <span className={`absolute -top-3 ${isAr ? 'right-6' : 'left-6'} bg-[#C89B3C] text-slate-900 text-[10px] font-black px-3 py-1 rounded-full`}>
-              {tx('الأكثر طلباً للأسرة', 'Most Popular')}
+              {tx('مفتوحة للجميع 100%', '100% Open & Free')}
             </span>
             <h3 className="font-extrabold text-lg">
-              {tx('باقة ميثاق الذهبية الأسرية', 'Mithaq Golden Family Plan')}
+              {tx('العضوية الأسرية المجانية الشاملة', 'Full Free Family Access')}
             </h3>
             <div className="flex items-baseline gap-1.5">
-              <span className="text-3xl font-black text-[#C89B3C]">{formatPrice(199)}</span>
-              <span className="text-xs text-emerald-100 font-bold">{tx('/ شهرياً', '/ month')}</span>
+              <span className="text-3xl font-black text-[#C89B3C]">{tx('مجاناً بالكامل', 'Completely Free')}</span>
             </div>
             <ul className="space-y-2 text-xs text-emerald-100">
-              <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-[#C89B3C]" /> {tx('خصم 10% على جلسات الاستشاريين المباشرة', '10% off live consultant sessions')}</li>
-              <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-[#C89B3C]" /> {tx('محادثات مستشارك الذكي غير محدودة مع حفظ السجل', 'Unlimited Smart Advisor AI chats with history')}</li>
-              <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-[#C89B3C]" /> {tx('تحليل الحوارات الأسرية ونمط الشريكين', 'Dialogue analysis & Couples Sync mode')}</li>
+              <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-[#C89B3C]" /> {tx('4 موديلات ذكاء اصطناعي متخصصة (الزوجية، التربية، السكينة، الشؤون العامة)', '4 Specialized AI Advisors (Marital, Parenting, Wellness, General)')}</li>
+              <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-[#C89B3C]" /> {tx('رصيد مجاني كبير: 30 استشارة ذكية يومياً تتجدد كل 24 ساعة', 'Generous free balance: 30 AI advisor messages daily')}</li>
+              <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-[#C89B3C]" /> {tx('فتح كامل لتحليل الحوارات، نمط الشريكين، ملفات الأبناء، والأكاديمية', 'Full free access to Dialogue Analysis, Couples Sync, Child Profiles & Academy')}</li>
             </ul>
-            <button onClick={onStartApp} className="w-full py-3 rounded-2xl bg-[#C89B3C] text-slate-900 font-extrabold text-xs shadow-md">
-              {tx('الترقية إلى الباقة الذهبية', 'Upgrade to Golden Plan')}
+            <button onClick={onStartApp} className="w-full py-3 rounded-2xl bg-[#C89B3C] text-slate-900 font-extrabold text-xs shadow-md hover:bg-[#b58a32] transition">
+              {tx('ابدأ الاستشارة المجانية الآن', 'Start Using Mithaq Free')}
+            </button>
+          </div>
+
+          <div className="p-6 rounded-3xl bg-white dark:bg-[#122625] border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+            <h3 className="font-extrabold text-lg text-slate-900 dark:text-white">
+              {tx('استشارات الخبراء والرعاية الإعلانية', 'Optional Live Experts & Sponsorship')}
+            </h3>
+            <div className="flex items-baseline gap-1">
+              <span className="text-xl font-black text-[#0F5C5A] dark:text-[#C89B3C]">{tx('تمويل مجتمعي مستدام', 'Sustainable Model')}</span>
+            </div>
+            <ul className="space-y-2 text-xs text-slate-600 dark:text-slate-300">
+              <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-500" /> {tx('دليل المستشارين البشريين اختياري لمن يطلب جلسة خاصة مباشرة', 'Optional 1-on-1 live human consultant sessions when deeper care is needed')}</li>
+              <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-500" /> {tx('مساحات إعلانية واضحة ومهيأة لـ Google AdSense والرعاة المباشرين', 'Clean ad placements ready for Google AdSense & direct family-friendly sponsors')}</li>
+              <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-500" /> {tx('بدون إعلانات داخل غرف الطوارئ أو محادثات المستشار الحساسة', 'Zero ads inside crisis support or private AI chat windows')}</li>
+            </ul>
+            <button onClick={onStartApp} className="w-full py-3 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-bold text-xs hover:bg-slate-200 dark:hover:bg-slate-700 transition">
+              {tx('استعراض الخدمات والوحدات', 'Explore All Services')}
             </button>
           </div>
 

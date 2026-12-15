@@ -156,11 +156,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
               <h3 className="font-extrabold text-base text-slate-900 dark:text-white">{user.name}</h3>
               <div className="flex items-center gap-1.5 mt-0.5">
                 <span className="text-[10px] text-[#0F5C5A] dark:text-[#C89B3C] font-extrabold">
-                  {user.subscription === 'vip'
-                    ? tx('باقة السكينة الشاملة (VIP)', 'Comprehensive Serenity (VIP)')
-                    : user.subscription === 'plus'
-                      ? tx('باقة ميثاق الذهبية الأسرية', 'Mithaq Family Gold (Plus)')
-                      : tx('الباقة المجانية الأساسية', 'Basic Free Plan')}
+                  {user.role === 'admin'
+                    ? tx('إدارة منصة ميثاق — وصول غير محدود', 'Mithaq Admin — Unlimited Access')
+                    : tx('عضوية ميثاق المجانية الشاملة (30 رسالة ذكاء اصطناعي يومياً)', 'Mithaq Free Public Access (30 AI messages/day)')}
                 </span>
               </div>
             </div>

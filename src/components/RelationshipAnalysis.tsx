@@ -117,8 +117,8 @@ export function RelationshipAnalysis({ user, onUpgradeClick }: RelationshipAnaly
       user={user}
       requiredTier="plus"
       featureTitle={tx(
-        'محلل حوارات الواتساب ونبرة العلاقات (Plus)',
-        'WhatsApp & Relationship Tone Analyzer (Plus)'
+        'محلل حوارات الواتساب ونبرة العلاقات',
+        'WhatsApp & Relationship Tone Analyzer'
       )}
       featureDescription={tx(
         'قم بتفكيك نبرة المحادثات الأسرية وكشف مكامن سوء الفهم والحصول على صياغات بديلة أكثر دفئاً بالذكاء الاصطناعي.',

@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import {
-  CreditCard,
   CheckCircle,
   Sparkles,
   Crown,
@@ -9,18 +8,17 @@ import {
   Building2,
   Zap,
   Check,
-  Lock,
   Receipt,
   DollarSign,
   Users,
-  Video,
-  Printer,
   BarChart2,
   PieChart as PieChartIcon,
   Activity,
   Landmark,
-  Copy,
-  Clock
+  Clock,
+  Megaphone,
+  Mail,
+  Bot
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -37,26 +35,16 @@ import {
   Pie,
   Cell
 } from 'recharts';
-import { User, SubscriptionTier } from '../types';
+import { User } from '../types';
 import { useLanguage } from '../contexts/LanguageContext';
-import { SUPPORTED_CURRENCIES, SupportedCurrency } from '../utils/currency';
 import { formatApiError, apiFetch } from '../utils/authToken';
+import { SPECIALIZED_AI_MODELS } from '../data/aiModels';
+import { AdSlot, invalidateAdConfigCache } from './AdSlot';
 
 interface MonetizationModuleProps {
   user: User;
   onUpdateUser?: (updated: User) => void;
   onRequireAuth?: () => void;
-}
-
-interface DirectBankConfig {
-  enabled: boolean;
-  isConfigured: boolean;
-  bankName: string;
-  accountHolder: string;
-  iban: string;
-  accountNumber: string;
-  swiftCode?: string;
-  instapayHandle: string;
 }
 
 const CustomTooltip = ({ active, payload, label, currencyLabel }: any) => {
@@ -79,56 +67,21 @@ const CustomTooltip = ({ active, payload, label, currencyLabel }: any) => {
 };
 
 export const MonetizationModule: React.FC<MonetizationModuleProps> = ({
-  user,
-  onUpdateUser,
-  onRequireAuth
+  user
 }) => {
-  const { lang, isAr, tx, currency, setCurrency, formatPrice } = useLanguage();
+  const { lang, isAr, tx } = useLanguage();
   const isAdmin = user.role === 'admin';
   const currencyLabel = tx('ج.م', 'EGP');
 
-  const [activeSubTab, setActiveSubTab] = useState<'analytics' | 'pricing' | 'payouts'>(isAdmin ? 'analytics' : 'pricing');
-  const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
-  const [selectedPlan, setSelectedPlan] = useState<SubscriptionTier>('plus');
-  const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState<'mada' | 'applepay' | 'card' | 'wallet' | 'instapay' | 'bank_transfer'>('card');
-  const [isProcessing, setIsProcessing] = useState(false);
-  const [isPaidSuccess, setIsPaidSuccess] = useState(false);
-  const [checkoutError, setCheckoutError] = useState<string | null>(null);
-  const [invoiceDetails, setInvoiceDetails] = useState<any>(null);
+  const [activeSubTab, setActiveSubTab] = useState<'analytics' | 'pricing' | 'ads' | 'payouts'>(
+    isAdmin ? 'ads' : 'pricing'
+  );
 
-  // Direct Personal Bank / InstaPay Checkout Step 2
-  const [directTransferData, setDirectTransferData] = useState<{
-    paymentId: string;
-    bankDetails: DirectBankConfig;
-    summary: { description: string; subtotalEgp: number; vatEgp: number; totalEgp: number };
-  } | null>(null);
-  const [senderReference, setSenderReference] = useState('');
-  const [senderNameOrPhone, setSenderNameOrPhone] = useState('');
-  const [transferNotes, setTransferNotes] = useState('');
-  const [isDirectSubmitted, setIsDirectSubmitted] = useState(false);
-  const [copiedField, setCopiedField] = useState<string | null>(null);
-
-  const [gatewayConfig, setGatewayConfig] = useState<{
-    provider: string;
-    hasLiveKeys: boolean;
-    currency?: string;
-    vatRate?: number;
-    exchangeRate?: number;
-    directBankTransfer?: DirectBankConfig;
-  }>({
-    provider: 'sandbox',
-    hasLiveKeys: false,
-    currency: 'EGP',
-    vatRate: 0.14,
-    exchangeRate: 1
-  });
-
-  // User personal invoices & pending transfers
+  // User personal invoices & pending transfers (from optional live human consultations)
   const [myInvoices, setMyInvoices] = useState<any[]>([]);
   const [myPendingTransfers, setMyPendingTransfers] = useState<any[]>([]);
 
-  // Admin live SQLite data & Personal Bank Settings (empty by default, no placeholder IBAN)
+  // Admin live SQLite data & Personal Bank Settings
   const [adminData, setAdminData] = useState<any>(null);
   const [bankName, setBankName] = useState('');
   const [accountHolder, setAccountHolder] = useState('');
@@ -143,27 +96,41 @@ export const MonetizationModule: React.FC<MonetizationModuleProps> = ({
   const [payoutMessage, setPayoutMessage] = useState<string | null>(null);
   const [busyTransferId, setBusyTransferId] = useState<string | null>(null);
 
+  // Ads & Sponsors Settings
+  const [adsEnabled, setAdsEnabled] = useState(true);
+  const [adsenseClientId, setAdsenseClientId] = useState('');
+  const [adsenseSlotBanner, setAdsenseSlotBanner] = useState('');
+  const [adsenseSlotCard, setAdsenseSlotCard] = useState('');
+  const [sponsorName, setSponsorName] = useState('');
+  const [sponsorTitle, setSponsorTitle] = useState('');
+  const [sponsorDescription, setSponsorDescription] = useState('');
+  const [sponsorCta, setSponsorCta] = useState('');
+  const [sponsorUrl, setSponsorUrl] = useState('');
+  const [sponsorEmail, setSponsorEmail] = useState('mhenedy87@gmail.com');
+  const [sponsorBadge, setSponsorBadge] = useState('');
+  const [savingAds, setSavingAds] = useState(false);
+  const [isAdsSaved, setIsAdsSaved] = useState(false);
+  const [adsError, setAdsError] = useState<string | null>(null);
+
   useEffect(() => {
     if (!isAdmin && activeSubTab !== 'pricing') {
       setActiveSubTab('pricing');
     }
   }, [isAdmin, activeSubTab]);
 
-  const fetchPaymentConfig = () => {
-    fetch('/api/payments/config')
-      .then(r => r.json())
-      .then(d => {
-        setGatewayConfig(d);
-        if (d?.directBankTransfer?.isConfigured && !d?.hasLiveKeys) {
-          setPaymentMethod('instapay');
+  const fetchPublicAdConfig = async () => {
+    try {
+      const res = await fetch('/api/ads/config');
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.adSettings?.sponsorEmail) {
+          setSponsorEmail(data.adSettings.sponsorEmail);
         }
-      })
-      .catch(() => {});
+      }
+    } catch {
+      // ignore
+    }
   };
-
-  useEffect(() => {
-    fetchPaymentConfig();
-  }, []);
 
   const fetchMyInvoices = async () => {
     if (!user.isAuthenticated) return;
@@ -196,6 +163,19 @@ export const MonetizationModule: React.FC<MonetizationModuleProps> = ({
           setDirectTransferEnabled(data.bankSettings.direct_transfer_enabled !== 0);
           setPayoutSchedule(data.bankSettings.payout_schedule === 'monthly' ? 'monthly' : 'weekly');
         }
+        if (data.adSettings) {
+          setAdsEnabled(data.adSettings.adsEnabled !== false);
+          setAdsenseClientId(data.adSettings.adsenseClientId || '');
+          setAdsenseSlotBanner(data.adSettings.adsenseSlotBanner || '');
+          setAdsenseSlotCard(data.adSettings.adsenseSlotCard || '');
+          setSponsorName(data.adSettings.sponsorName || '');
+          setSponsorTitle(data.adSettings.sponsorTitle || '');
+          setSponsorDescription(data.adSettings.sponsorDescription || '');
+          setSponsorCta(data.adSettings.sponsorCta || '');
+          setSponsorUrl(data.adSettings.sponsorUrl || '');
+          setSponsorEmail(data.adSettings.sponsorEmail || 'mhenedy87@gmail.com');
+          setSponsorBadge(data.adSettings.sponsorBadge || '');
+        }
       }
     } catch {
       // ignore
@@ -203,246 +183,49 @@ export const MonetizationModule: React.FC<MonetizationModuleProps> = ({
   };
 
   useEffect(() => {
+    fetchPublicAdConfig();
     fetchMyInvoices();
     if (isAdmin) {
       fetchAdminOverview();
     }
   }, [user.id, user.isAuthenticated, isAdmin]);
 
-  const plans = [
-    {
-      id: 'free' as SubscriptionTier,
-      name: tx('باقة ميثاق الأساسية', 'Mithaq Basic Plan'),
-      badge: tx('مجانية دائماً', 'Always Free'),
-      priceMonthly: 0,
-      priceYearly: 0,
-      description: tx(
-        'مدخل مناسب لتجربة مستشارك الذكي، سجل الأحداث الأسرية، والمقاييس الأساسية.',
-        'Great starting point to experience Your Smart Advisor, Family Timeline, and core psychological assessments.'
-      ),
-      features: isAr
-        ? [
-            '5 رسائل يومياً مع مستشارك الذكي',
-            'لوحة تحكم الأسرة وسجل المواقف الأسرية',
-            'اختبار القياس النفسي الأساسي',
-            'حجز الجلسات بالسعر الكامل (بدون خصم)'
-          ]
-        : [
-            '5 daily messages with Your Smart Advisor',
-            'Family dashboard & timeline event tracker',
-            'Core psychological & family assessments',
-            'Standard consultation booking rates'
-          ],
-      popular: false,
-      color: 'border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0B1A19]'
-    },
-    {
-      id: 'plus' as SubscriptionTier,
-      name: tx('باقة ميثاق الذهبية الأسرية', 'Mithaq Family Gold (Plus)'),
-      badge: tx('الأكثر طلباً للأسر', 'Most Popular'),
-      priceMonthly: 199,
-      priceYearly: 1790,
-      description: tx(
-        'حل متكامل يفتح محادثات مستشارك الذكي غير المحدودة، تحليل المحادثات، ونمط الشريكين.',
-        'Complete family toolkit unlocking unlimited Smart Advisor coaching, chat tone analysis, and Couples Mode.'
-      ),
-      features: isAr
-        ? [
-            'محادثات غير محدودة 24/7 مع مستشارك الذكي',
-            'تحليل نبرة وسياق محادثات الواتساب الأسرية',
-            'تفعيل نمط الشريكين (Couples Sync)',
-            'ملفات نمو الأبناء المخصصة والتقارير الأسبوعية',
-            'خصم 10% على كافة الجلسات الاستشارية المباشرة'
-          ]
-        : [
-            'Unlimited 24/7 AI coaching with Your Smart Advisor',
-            'WhatsApp & family dialogue tone analysis',
-            'Full Couples Sync Mode access',
-            'Personalized child growth profiles & weekly reports',
-            '10% discount on all live expert consultations'
-          ],
-      popular: true,
-      color: 'border-[#0F5C5A] ring-2 ring-[#0F5C5A]/30 bg-emerald-50/30 dark:bg-[#0F5C5A]/10'
-    },
-    {
-      id: 'vip' as SubscriptionTier,
-      name: tx('باقة السكينة الشاملة', 'Comprehensive Serenity (VIP)'),
-      badge: tx('VIP العناية الفائقة', 'VIP All-Access'),
-      priceMonthly: 599,
-      priceYearly: 5390,
-      description: tx(
-        'تغطية استشارية متكاملة تدمج الذكاء الاصطناعي مع الجلسات البشرية والأكاديمية.',
-        'All-inclusive care uniting 24/7 AI guidance with included live human consultations and Family Academy courses.'
-      ),
-      features: isAr
-        ? [
-            'جميع مزايا باقة ميثاق الذهبية الأسرية',
-            'جلستان استشاريتان مشمولتان شهرياً بدون رسوم إضافية',
-            'أولوية حجز استشارات الطوارئ الفورية',
-            'وصول كامل لكافة دورات وشهادات الأكاديمية الأسرية',
-            'دعم فني واستشاري مخصص'
-          ]
-        : [
-            'Everything in Mithaq Family Gold (Plus)',
-            'Up to 2 live human consultations included monthly',
-            'Priority instant emergency consultation booking',
-            'Full access to all Family Academy courses & certificates',
-            'Dedicated priority support'
-          ],
-      popular: false,
-      color: 'border-[#C89B3C] ring-2 ring-[#C89B3C]/30 bg-amber-50/30 dark:bg-[#C89B3C]/10'
-    }
-  ];
-
-  const handleCopyValue = async (key: string, value: string) => {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopiedField(key);
-      setTimeout(() => setCopiedField(prev => (prev === key ? null : prev)), 2000);
-    } catch {
-      // ignore clipboard errors
-    }
-  };
-
-  const resetCheckoutState = () => {
-    setIsCheckoutOpen(false);
-    setIsPaidSuccess(false);
-    setDirectTransferData(null);
-    setIsDirectSubmitted(false);
-    setSenderReference('');
-    setSenderNameOrPhone('');
-    setTransferNotes('');
-    setCheckoutError(null);
-  };
-
-  const handleSubscribeClick = (planId: SubscriptionTier) => {
-    if (planId === 'free') return;
-    if (!user.isAuthenticated) {
-      onRequireAuth?.();
-      return;
-    }
-    setSelectedPlan(planId);
-    setCheckoutError(null);
-    setIsPaidSuccess(false);
-    setDirectTransferData(null);
-    setIsDirectSubmitted(false);
-    setIsCheckoutOpen(true);
-  };
-
-  const vatRate = gatewayConfig.vatRate ?? 0.14;
-  const currentPlanObj = plans.find(p => p.id === selectedPlan) || plans[1];
-  const rawPrice = billingCycle === 'monthly' ? currentPlanObj.priceMonthly : currentPlanObj.priceYearly;
-  const vatAmount = Number((rawPrice * vatRate).toFixed(2));
-  const totalPrice = Number((rawPrice + vatAmount).toFixed(2));
-
-  const handleProcessPayment = async () => {
-    setIsProcessing(true);
-    setCheckoutError(null);
-    try {
-      const createRes = await apiFetch('/api/payments/create', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          sourceType: 'subscription',
-          referenceId: selectedPlan,
-          billingCycle,
-          method: paymentMethod
-        })
-      });
-
-      const createData = await createRes.json();
-      if (!createRes.ok) {
-        setCheckoutError(formatApiError(createData, tx('تعذر بدء عملية الدفع', 'Could not start payment'), lang));
-        return;
-      }
-
-      if (createData.mode === 'direct_transfer') {
-        setDirectTransferData({
-          paymentId: createData.paymentId,
-          bankDetails: createData.bankDetails,
-          summary: createData.summary
-        });
-        return;
-      }
-
-      if (createData.mode === 'redirect' && createData.checkoutUrl) {
-        window.location.assign(createData.checkoutUrl);
-        return;
-      }
-
-      if (createData.mode === 'sandbox') {
-        const confirmRes = await apiFetch('/api/payments/sandbox-confirm', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ paymentId: createData.paymentId })
-        });
-        const confirmData = await confirmRes.json();
-        if (!confirmRes.ok) {
-          setCheckoutError(formatApiError(confirmData, tx('فشل تأكيد الدفع', 'Payment confirmation failed'), lang));
-          return;
-        }
-
-        setInvoiceDetails({
-          invoiceNumber: confirmData.invoice.invoice_number,
-          date: new Date(confirmData.invoice.paid_at).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US'),
-          planName: currentPlanObj.name,
-          subtotal: confirmData.invoice.amount_halalas / 100,
-          vat: confirmData.invoice.vat_halalas / 100,
-          total: confirmData.invoice.total_halalas / 100
-        });
-        setIsPaidSuccess(true);
-
-        if (onUpdateUser && confirmData.user) {
-          onUpdateUser({ ...user, ...confirmData.user, isAuthenticated: true });
-        }
-        fetchMyInvoices();
-        if (isAdmin) fetchAdminOverview();
-      }
-    } catch {
-      setCheckoutError(tx('حدث خطأ أثناء الاتصال ببوابة الدفع', 'Error connecting to payment gateway'));
-    } finally {
-      setIsProcessing(false);
-    }
-  };
-
-  const handleSubmitTransferProof = async (e: React.FormEvent) => {
+  const handleSaveAdSettings = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!directTransferData) return;
-    if (!senderReference.trim() && !senderNameOrPhone.trim()) {
-      setCheckoutError(
-        tx(
-          'يرجى إدخال رقم مرجع التحويل أو اسم/رقم المحوِّل لتتمكن الإدارة من تأكيد استلام المبلغ.',
-          'Please enter the transfer reference number or sender name/phone for verification.'
-        )
-      );
-      return;
-    }
-
-    setIsProcessing(true);
-    setCheckoutError(null);
+    setAdsError(null);
+    setIsAdsSaved(false);
+    setSavingAds(true);
     try {
-      const res = await apiFetch('/api/payments/submit-transfer-proof', {
-        method: 'POST',
+      const res = await apiFetch('/api/admin/ad-settings', {
+        method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          paymentId: directTransferData.paymentId,
-          senderReference,
-          senderNameOrPhone,
-          notes: transferNotes
+          adsEnabled,
+          adsenseClientId,
+          adsenseSlotBanner,
+          adsenseSlotCard,
+          sponsorName,
+          sponsorTitle,
+          sponsorDescription,
+          sponsorCta,
+          sponsorUrl,
+          sponsorEmail,
+          sponsorBadge
         })
       });
       const data = await res.json();
       if (!res.ok) {
-        setCheckoutError(formatApiError(data, tx('تعذر تسجيل بيانات التحويل', 'Failed to submit transfer proof'), lang));
+        setAdsError(formatApiError(data, tx('تعذر حفظ إعدادات الإعلانات', 'Could not save ad settings'), lang));
         return;
       }
-      setIsDirectSubmitted(true);
-      fetchMyInvoices();
-      if (isAdmin) fetchAdminOverview();
+      invalidateAdConfigCache();
+      setIsAdsSaved(true);
+      setTimeout(() => setIsAdsSaved(false), 3500);
+      fetchAdminOverview();
     } catch {
-      setCheckoutError(tx('حدث خطأ أثناء الاتصال بالخادم', 'Server connection error'));
+      setAdsError(tx('تعذر الاتصال بالخادم', 'Server connection error'));
     } finally {
-      setIsProcessing(false);
+      setSavingAds(false);
     }
   };
 
@@ -470,7 +253,6 @@ export const MonetizationModule: React.FC<MonetizationModuleProps> = ({
       }
       setIsBankSaved(true);
       setTimeout(() => setIsBankSaved(false), 3000);
-      fetchPaymentConfig();
       fetchAdminOverview();
     } catch {
       setBankError(tx('تعذر الاتصال بالخادم', 'Server connection error'));
@@ -498,9 +280,7 @@ export const MonetizationModule: React.FC<MonetizationModuleProps> = ({
 
   const handleRequestPayout = async () => {
     try {
-      const res = await apiFetch('/api/admin/request-payout', {
-        method: 'POST'
-      });
+      const res = await apiFetch('/api/admin/request-payout', { method: 'POST' });
       const data = await res.json();
       if (!res.ok) {
         setPayoutMessage(formatApiError(data, tx('لا يوجد رصيد قابل للتسوية', 'No balance available for settlement'), lang));
@@ -524,9 +304,9 @@ export const MonetizationModule: React.FC<MonetizationModuleProps> = ({
     if (!adminData?.streamRows || adminData.streamRows.length === 0) return [];
     const total = adminData.streamRows.reduce((s: number, r: any) => s + r.total_halalas, 0) || 1;
     const mapMeta: Record<string, { label: string; color: string }> = {
-      subscription: { label: tx('اشتراكات ميثاق الأسرية', 'Mithaq Family Subscriptions'), color: '#0F5C5A' },
+      subscription: { label: tx('اشتراكات سابقة', 'Legacy Subscriptions'), color: '#0F5C5A' },
       consultation: { label: tx('جلسات وعمولات الاستشارات (20%)', 'Consultations & Platform Fee (20%)'), color: '#C89B3C' },
-      b2b: { label: tx('عقود برامج الشركات (B2B)', 'Corporate B2B Contracts'), color: '#10B981' }
+      b2b: { label: tx('عقود الرعاية والشركات', 'Sponsorships & B2B'), color: '#10B981' }
     };
     return adminData.streamRows.map((r: any) => ({
       name: mapMeta[r.source_type]?.label || r.source_type,
@@ -563,7 +343,6 @@ export const MonetizationModule: React.FC<MonetizationModuleProps> = ({
     }));
   }, [adminData, isAr]);
 
-  const directBank = gatewayConfig.directBankTransfer;
   const pendingTransfersQueue = adminData?.pendingBankTransfers || [];
 
   return (
@@ -576,40 +355,33 @@ export const MonetizationModule: React.FC<MonetizationModuleProps> = ({
             <Crown className="w-4 h-4" />
             <span>
               {isAdmin
-                ? tx('لوحة الإدارة المالية واستقبال المدفوعات - ميثاق', 'Mithaq Financial Admin & Payment Settings')
-                : tx('باقات الاشتراك وبوابة الدفع - ميثاق', 'Mithaq Subscriptions & Checkout')}
+                ? tx('إدارة الإعلانات والرعاة والأرباح - ميثاق', 'Mithaq Ads, Sponsors & Revenue Admin')
+                : tx('منصة ميثاق المجانية بالكامل • الرعاة والإعلانات', '100% Free Mithaq Platform • Ads & Sponsors')}
             </span>
           </div>
 
           <h1 className="text-3xl md:text-4xl font-black leading-tight">
             {isAdmin
-              ? tx('إدارة الإيرادات واستقبال التحويلات على حسابك البنكي الشخصي', 'Manage Revenue, Personal Bank & InstaPay Transfers')
-              : tx('اختر الباقة المناسبة لسكينة واستقرار أسرتك', 'Choose the Right Plan for Your Family Serenity')}
+              ? tx('إدارة Google AdSense والرعاة والحساب البنكي الشخصي', 'Manage Google AdSense, Direct Sponsors & Personal Bank')
+              : tx('منصة أسرية خدمية مجانية 100% للوطن العربي', '100% Free Public Family Guidance for the Arab World')}
           </h1>
 
           <p className="text-sm md:text-base text-slate-100/90 leading-relaxed font-medium">
             {isAdmin
               ? tx(
-                  'يمكنك استقبال التحويلات مباشرة على حسابك البنكي الشخصي أو إنستاباي ومراجعتها بنقرة واحدة، مع إمكانية ربط Kashier للدفع الآلي بالبطاقات.',
-                  'Receive payments directly into your personal Egyptian bank account or InstaPay with 1-click verification, or connect Kashier for automated card checkout.'
+                  'ربط إعلانات Google AdSense أو الرعاة المباشرين لتمويل الخدمة المجانية، مع متابعة التحويلات البنكية للجلسات الاختيارية.',
+                  'Connect Google AdSense or direct sponsors to sustain free family services, alongside optional human consultation revenue.'
                 )
               : tx(
-                  'ترقية فورية لفتح محادثات مستشارك الذكي غير المحدودة، تحليل حوارات الأسرة، ونمط الشريكين عبر إنستاباي أو التحويل البنكي المباشر أو البطاقة.',
-                  'Instant upgrade for unlimited Smart Advisor AI chats, family dialogue insights, and Couples Mode via InstaPay, direct bank transfer, or card.'
+                  'جميع أدوات ميثاق وموديلات الذكاء الاصطناعي الأربعة المتخصصة مفتوحة مجاناً للجميع برصيد 30 رسالة يومياً، بدعم من الإعلانات والرعايات المسؤولة.',
+                  'All Mithaq tools and 4 specialized AI advisors are open completely free with 30 daily messages, sustained responsibly by ads and sponsors.'
                 )}
           </p>
 
           <div className="pt-1 flex flex-wrap gap-3 text-xs font-bold">
             <span className="inline-flex items-center gap-1.5 bg-white/10 px-3 py-1.5 rounded-xl">
               <ShieldCheck className="w-4 h-4 text-emerald-400" />
-              <span>
-                {tx('حالة الاستقبال:', 'Payment Mode:')}{' '}
-                {directBank?.isConfigured && !gatewayConfig.hasLiveKeys
-                  ? tx('التحويل المباشر للحساب الشخصي / إنستاباي مفعّل', 'Direct Personal Bank / InstaPay Active')
-                  : gatewayConfig.hasLiveKeys
-                    ? `${tx('بوابة حية', 'Live Gateway')} (${gatewayConfig.provider.toUpperCase()} - ${gatewayConfig.currency || 'EGP'})`
-                    : tx('البطاقات في وضع الاختبار (Sandbox - EGP)', 'Cards in Sandbox Mode (EGP)')}
-              </span>
+              <span>{tx('مجانية بالكامل • 30 رسالة ذكاء اصطناعي يومياً', '100% Free • 30 AI Messages Daily')}</span>
             </span>
           </div>
         </div>
@@ -620,6 +392,18 @@ export const MonetizationModule: React.FC<MonetizationModuleProps> = ({
         <div className="flex items-center justify-center border-b border-slate-200 dark:border-slate-800 pb-2 overflow-x-auto">
           <div className="inline-flex p-1.5 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 gap-1">
             <button
+              onClick={() => setActiveSubTab('ads')}
+              className={`px-5 py-2.5 rounded-xl text-xs font-black transition flex items-center gap-2 whitespace-nowrap ${
+                activeSubTab === 'ads'
+                  ? 'bg-[#0F5C5A] text-white shadow-md'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Megaphone className="w-4 h-4 text-[#C89B3C]" />
+              <span>{tx('إدارة الإعلانات والرعاة (AdSense)', 'Ads & Sponsors (AdSense)')}</span>
+            </button>
+
+            <button
               onClick={() => setActiveSubTab('analytics')}
               className={`px-5 py-2.5 rounded-xl text-xs font-black transition flex items-center gap-2 whitespace-nowrap ${
                 activeSubTab === 'analytics'
@@ -628,19 +412,7 @@ export const MonetizationModule: React.FC<MonetizationModuleProps> = ({
               }`}
             >
               <BarChart2 className="w-4 h-4 text-[#C89B3C]" />
-              <span>{tx('تقارير الأرباح الحية (للمدير)', 'Live Revenue Analytics')}</span>
-            </button>
-
-            <button
-              onClick={() => setActiveSubTab('pricing')}
-              className={`px-5 py-2.5 rounded-xl text-xs font-black transition flex items-center gap-2 whitespace-nowrap ${
-                activeSubTab === 'pricing'
-                  ? 'bg-[#0F5C5A] text-white shadow-md'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              <Crown className="w-4 h-4 text-[#C89B3C]" />
-              <span>{tx('خطط الاشتراكات وبوابة الدفع', 'Subscription Plans & Checkout')}</span>
+              <span>{tx('تقارير الإيرادات الحية', 'Revenue Analytics')}</span>
             </button>
 
             <button
@@ -652,13 +424,188 @@ export const MonetizationModule: React.FC<MonetizationModuleProps> = ({
               }`}
             >
               <Landmark className="w-4 h-4 text-emerald-400" />
-              <span>{tx('الحساب البنكي الشخصي والتحويلات', 'Personal Bank, InstaPay & Transfers')}</span>
+              <span>{tx('الحساب البنكي والتحويلات', 'Bank, SWIFT & InstaPay')}</span>
               {pendingTransfersQueue.length > 0 && (
                 <span className="px-1.5 py-0.5 rounded-full bg-[#C89B3C] text-slate-950 text-[10px] font-black">
                   {pendingTransfersQueue.length}
                 </span>
               )}
             </button>
+
+            <button
+              onClick={() => setActiveSubTab('pricing')}
+              className={`px-5 py-2.5 rounded-xl text-xs font-black transition flex items-center gap-2 whitespace-nowrap ${
+                activeSubTab === 'pricing'
+                  ? 'bg-[#0F5C5A] text-white shadow-md'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Sparkles className="w-4 h-4 text-[#C89B3C]" />
+              <span>{tx('عرض الصفحة العامة والموديلات', 'Public Free View')}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ADMIN VIEW: GOOGLE ADSENSE & DIRECT SPONSORS MANAGER */}
+      {isAdmin && activeSubTab === 'ads' && (
+        <div className="space-y-6 animate-in fade-in">
+          <form
+            onSubmit={handleSaveAdSettings}
+            className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-[#0B1A19] border-2 border-[#C89B3C]/40 shadow-sm space-y-5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
+                  <Megaphone className="w-5 h-5 text-[#C89B3C]" />
+                  <span>{tx('إعدادات Google AdSense والرعاة المباشرين', 'Google AdSense & Direct Sponsors Setup')}</span>
+                </h2>
+                <p className="text-xs text-slate-500 mt-1">
+                  {tx(
+                    'المساحات الإعلانية تظهر بأمان أسفل صفحة البداية، في مكتبة المقالات، قائمة التقييمات، والمكتبة الصوتية — ولا تظهر أبداً داخل محادثات المستشار أو نوافذ الطوارئ.',
+                    'Ads appear respectfully below the Start Page grid, Articles, Assessments list, and Audio Library — never inside crisis flows or private AI chat.'
+                  )}
+                </p>
+              </div>
+              <label className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 cursor-pointer text-xs font-black">
+                <span>{adsEnabled ? tx('تفعيل الإعلانات', 'Ads Enabled') : tx('إيقاف الإعلانات', 'Ads Paused')}</span>
+                <input
+                  type="checkbox"
+                  checked={adsEnabled}
+                  onChange={(e) => setAdsEnabled(e.target.checked)}
+                  className="w-4 h-4 accent-[#0F5C5A]"
+                />
+              </label>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+              <div>
+                <label className="font-bold text-slate-600 dark:text-slate-300 block mb-1">
+                  {tx('معرف ناشر Google AdSense (ca-pub-...)', 'Google AdSense Client ID')}
+                </label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={adsenseClientId}
+                  onChange={(e) => setAdsenseClientId(e.target.value)}
+                  placeholder="ca-pub-0000000000000000"
+                  className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 font-mono text-left"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-slate-600 dark:text-slate-300 block mb-1">
+                  {tx('معرف وحدة البانر (Banner Slot ID)', 'Banner Ad Slot ID')}
+                </label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={adsenseSlotBanner}
+                  onChange={(e) => setAdsenseSlotBanner(e.target.value)}
+                  placeholder="1234567890"
+                  className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 font-mono text-left"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-slate-600 dark:text-slate-300 block mb-1">
+                  {tx('معرف وحدة البطاقة (Card Slot ID - اختياري)', 'Card Ad Slot ID (Optional)')}
+                </label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={adsenseSlotCard}
+                  onChange={(e) => setAdsenseSlotCard(e.target.value)}
+                  placeholder="0987654321"
+                  className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 font-mono text-left"
+                />
+              </div>
+            </div>
+
+            <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3 text-xs">
+              <h3 className="font-black text-slate-800 dark:text-slate-200">
+                {tx('إعلان راعي مباشر (يظهر في حال عدم استخدام AdSense)', 'Direct Sponsor Banner (Fallback when AdSense slots are blank)')}
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <input
+                  type="text"
+                  value={sponsorName}
+                  onChange={(e) => setSponsorName(e.target.value)}
+                  placeholder={tx('اسم الراعي', 'Sponsor Name')}
+                  className="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 font-bold"
+                />
+                <input
+                  type="text"
+                  value={sponsorTitle}
+                  onChange={(e) => setSponsorTitle(e.target.value)}
+                  placeholder={tx('عنوان الحملة الإعلانية', 'Sponsor Headline')}
+                  className="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 font-bold"
+                />
+                <input
+                  type="url"
+                  dir="ltr"
+                  value={sponsorUrl}
+                  onChange={(e) => setSponsorUrl(e.target.value)}
+                  placeholder="https://sponsor-link.com"
+                  className="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 font-mono text-left"
+                />
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <input
+                  type="text"
+                  value={sponsorDescription}
+                  onChange={(e) => setSponsorDescription(e.target.value)}
+                  placeholder={tx('وصف مختصر عن خدمة أو منتج الراعي...', 'Short sponsor description...')}
+                  className="md:col-span-2 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+                />
+                <input
+                  type="text"
+                  value={sponsorCta}
+                  onChange={(e) => setSponsorCta(e.target.value)}
+                  placeholder={tx('نص الزر (مثال: تصفح العرض)', 'CTA Button (e.g. Visit Sponsor)')}
+                  className="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 font-bold"
+                />
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <input
+                  type="text"
+                  value={sponsorBadge}
+                  onChange={(e) => setSponsorBadge(e.target.value)}
+                  placeholder={tx('شارة الراعي (مثال: شريك الأسرة)', 'Sponsor Badge (e.g. Official Partner)')}
+                  className="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+                />
+                <input
+                  type="email"
+                  dir="ltr"
+                  value={sponsorEmail}
+                  onChange={(e) => setSponsorEmail(e.target.value)}
+                  placeholder="mhenedy87@gmail.com"
+                  className="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 font-mono text-left"
+                />
+              </div>
+            </div>
+
+            {adsError && (
+              <div className="p-3 rounded-xl bg-rose-100 text-rose-800 text-xs font-bold text-center">{adsError}</div>
+            )}
+            {isAdsSaved && (
+              <div className="p-3 rounded-xl bg-emerald-100 text-emerald-900 text-xs font-bold text-center">
+                {tx('تم حفظ إعدادات الإعلانات والرعاة وتحديثها على المنصة!', 'Ad & Sponsor settings saved!')}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={savingAds}
+              className="px-6 py-3 rounded-2xl bg-[#0F5C5A] hover:bg-[#157A77] text-white font-black text-xs transition shadow-md disabled:opacity-50"
+            >
+              {savingAds ? tx('جاري الحفظ...', 'Saving...') : tx('حفظ ونشر إعدادات الإعلانات', 'Save & Publish Ad Settings')}
+            </button>
+          </form>
+
+          <div className="space-y-2">
+            <span className="text-xs font-bold text-slate-500 block">
+              {tx('معاينة حية لمساحة الإعلان كما يراها الزوار:', 'Live Visitor Preview of Ad Placement:')}
+            </span>
+            <AdSlot variant="banner" />
           </div>
         </div>
       )}
@@ -675,9 +622,6 @@ export const MonetizationModule: React.FC<MonetizationModuleProps> = ({
               <div className="text-2xl font-black text-slate-900 dark:text-white font-mono">
                 {(adminData?.kpis?.totalRevenueSar ?? 0).toLocaleString()} {currencyLabel}
               </div>
-              <span className="text-[11px] font-bold text-emerald-600 block">
-                {tx('محسوبة مباشرة من المعاملات الفعلية', 'Calculated directly from verified payments')}
-              </span>
             </div>
 
             <div className="p-5 rounded-3xl bg-white dark:bg-[#0B1A19] border border-slate-200 dark:border-slate-800 shadow-sm space-y-2">
@@ -688,7 +632,6 @@ export const MonetizationModule: React.FC<MonetizationModuleProps> = ({
               <div className="text-2xl font-black text-[#0F5C5A] dark:text-[#C89B3C] font-mono">
                 {(adminData?.kpis?.totalCommissionSar ?? 0).toLocaleString()} {currencyLabel}
               </div>
-              <span className="text-[11px] font-bold text-slate-500">{tx('الاشتراكات + عمولة 20%', 'Subscriptions + 20% fee')}</span>
             </div>
 
             <div className="p-5 rounded-3xl bg-white dark:bg-[#0B1A19] border border-slate-200 dark:border-slate-800 shadow-sm space-y-2">
@@ -699,20 +642,16 @@ export const MonetizationModule: React.FC<MonetizationModuleProps> = ({
               <div className="text-2xl font-black text-slate-900 dark:text-white font-mono">
                 {(adminData?.kpis?.availablePayoutSar ?? 0).toLocaleString()} {currencyLabel}
               </div>
-              <span className="text-[11px] font-bold text-blue-600">
-                {tx('تحويل بنكي مباشر / لوحة Kashier', 'Direct bank transfer / Kashier')}
-              </span>
             </div>
 
             <div className="p-5 rounded-3xl bg-white dark:bg-[#0B1A19] border border-slate-200 dark:border-slate-800 shadow-sm space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-extrabold text-slate-500">{tx('المشتركون المدفوعون', 'Paid Subscribers')}</span>
+                <span className="text-xs font-extrabold text-slate-500">{tx('المستخدمون المسجلون', 'Registered Users')}</span>
                 <Users className="w-4 h-4 text-emerald-600" />
               </div>
               <div className="text-2xl font-black text-emerald-600 font-mono">
-                {adminData?.kpis?.paidUsersTotal ?? 0} / {adminData?.kpis?.usersTotal ?? 0}
+                {adminData?.kpis?.usersTotal ?? 0}
               </div>
-              <span className="text-[11px] font-bold text-slate-500">{tx('مستخدمين في باقات Plus/VIP', 'Plus / VIP active members')}</span>
             </div>
           </div>
 
@@ -723,14 +662,11 @@ export const MonetizationModule: React.FC<MonetizationModuleProps> = ({
                 <span>{tx('تطور الإيرادات الشهرية الفعلية', 'Monthly Revenue Trend')}</span>
               </h3>
               {monthlyChartData.length === 0 ? (
-                <div className="h-[260px] flex items-center justify-center rounded-2xl bg-slate-50 dark:bg-white/5 text-xs font-bold text-slate-500 text-center p-6">
-                  {tx(
-                    'لا توجد معاملات مدفوعة مسجلة بعد. ستظهر الرسوم البيانية تلقائياً فور إتمام أول عملية دفع.',
-                    'No paid transactions yet. Charts appear automatically after the first confirmed payment.'
-                  )}
+                <div className="h-[240px] flex items-center justify-center rounded-2xl bg-slate-50 dark:bg-white/5 text-xs font-bold text-slate-500 text-center p-6">
+                  {tx('لا توجد معاملات مدفوعة مسجلة بعد.', 'No paid transactions recorded yet.')}
                 </div>
               ) : (
-                <div className="w-full h-[280px]" dir="ltr">
+                <div className="w-full h-[260px]" dir="ltr">
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart data={monthlyChartData}>
                       <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
@@ -738,9 +674,8 @@ export const MonetizationModule: React.FC<MonetizationModuleProps> = ({
                       <YAxis tick={{ fill: '#64748B', fontSize: 11 }} />
                       <Tooltip content={<CustomTooltip currencyLabel={currencyLabel} />} />
                       <Legend />
-                      <Area type="monotone" dataKey="saas" name={tx('اشتراكات', 'Subscriptions')} stackId="1" stroke="#0F5C5A" fill="#0F5C5A" fillOpacity={0.6} />
                       <Area type="monotone" dataKey="consultations" name={tx('الاستشارات', 'Consultations')} stackId="1" stroke="#C89B3C" fill="#C89B3C" fillOpacity={0.6} />
-                      <Area type="monotone" dataKey="b2b" name="B2B" stackId="1" stroke="#10B981" fill="#10B981" fillOpacity={0.6} />
+                      <Area type="monotone" dataKey="b2b" name={tx('رعايات', 'Sponsors')} stackId="1" stroke="#10B981" fill="#10B981" fillOpacity={0.6} />
                     </AreaChart>
                   </ResponsiveContainer>
                 </div>
@@ -750,15 +685,15 @@ export const MonetizationModule: React.FC<MonetizationModuleProps> = ({
             <div className="p-6 rounded-3xl bg-white dark:bg-[#0B1A19] border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
               <h3 className="font-black text-slate-900 dark:text-white text-base flex items-center gap-2">
                 <PieChartIcon className="w-5 h-5 text-[#C89B3C]" />
-                <span>{tx('توزيع مصادر الإيرادات الفعلية', 'Revenue Streams Breakdown')}</span>
+                <span>{tx('توزيع مصادر الإيرادات', 'Revenue Streams Breakdown')}</span>
               </h3>
               {streamPieData.length === 0 ? (
-                <div className="h-[260px] flex items-center justify-center rounded-2xl bg-slate-50 dark:bg-white/5 text-xs font-bold text-slate-500 text-center p-6">
-                  {tx('بانتظار أول عملية دفع لتوزيع الإيرادات بين الاشتراكات والاستشارات.', 'Awaiting first confirmed payment to display revenue breakdown.')}
+                <div className="h-[240px] flex items-center justify-center rounded-2xl bg-slate-50 dark:bg-white/5 text-xs font-bold text-slate-500 text-center p-6">
+                  {tx('لا توجد بيانات توزيع بعد.', 'No breakdown data yet.')}
                 </div>
               ) : (
                 <>
-                  <div className="w-full h-[210px]" dir="ltr">
+                  <div className="w-full h-[200px]" dir="ltr">
                     <ResponsiveContainer width="100%" height="100%">
                       <RePieChart>
                         <Pie data={streamPieData} cx="50%" cy="50%" innerRadius={55} outerRadius={85} paddingAngle={4} dataKey="value">
@@ -786,17 +721,13 @@ export const MonetizationModule: React.FC<MonetizationModuleProps> = ({
             </div>
           </div>
 
-          <div className="p-6 rounded-3xl bg-white dark:bg-[#0B1A19] border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
-            <h3 className="font-black text-slate-900 dark:text-white text-base flex items-center gap-2">
-              <BarChart2 className="w-5 h-5 text-blue-600" />
-              <span>{tx('نشاط وسائل الدفع الفعلية', 'Payment Methods Activity')}</span>
-            </h3>
-            {methodChartData.length === 0 ? (
-              <div className="h-[200px] flex items-center justify-center rounded-2xl bg-slate-50 dark:bg-white/5 text-xs font-bold text-slate-500 text-center p-6">
-                {tx('لا توجد عمليات دفع مسجلة لعرض توزيع الوسائل بعد.', 'No recorded payments yet.')}
-              </div>
-            ) : (
-              <div className="w-full h-[260px]" dir="ltr">
+          {methodChartData.length > 0 && (
+            <div className="p-6 rounded-3xl bg-white dark:bg-[#0B1A19] border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+              <h3 className="font-black text-slate-900 dark:text-white text-base flex items-center gap-2">
+                <BarChart2 className="w-5 h-5 text-blue-600" />
+                <span>{tx('نشاط وسائل الدفع', 'Payment Methods Activity')}</span>
+              </h3>
+              <div className="w-full h-[240px]" dir="ltr">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={methodChartData}>
                     <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
@@ -809,56 +740,19 @@ export const MonetizationModule: React.FC<MonetizationModuleProps> = ({
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       )}
 
       {/* VIEW 2 (ADMIN ONLY): PERSONAL BANK SETTINGS, INSTAPAY & TRANSFERS QUEUE */}
       {isAdmin && activeSubTab === 'payouts' && (
         <div className="space-y-6 animate-in fade-in">
-          <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-900 dark:text-emerald-200 font-bold leading-relaxed space-y-1">
-            <p>
-              {tx(
-                'استقبال الأموال على حسابك البنكي الشخصي مباشرة (بدون سجل تجاري):',
-                'Receive payments directly to your personal Egyptian bank account:'
-              )}
-            </p>
-            <p className="font-normal">
-              {tx(
-                'أدخل بيانات حسابك الشخصي (الاسم، البنك، عنوان إنستاباي IPA أو رقم الهاتف، ورقم الآيبان/الحساب). ستظهر هذه البيانات للعملاء في صفحة الدفع للتحويل إليك فوراً وإرفاق رقم المرجع، وبعدها تضغط "تأكيد الاستلام" لتفعيل اشتراكهم وإصدار الفاتورة تلقائياً.',
-                'Enter your personal bank name, account holder name, InstaPay handle/mobile, and IBAN or account number. Customers see these details at checkout, transfer directly to you, and submit their reference number for your 1-click confirmation.'
-              )}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="p-5 rounded-2xl bg-white dark:bg-[#0B1A19] border border-slate-200 dark:border-slate-800 shadow-sm space-y-1">
-              <span className="text-[11px] font-bold text-slate-500">{tx('صافي دخل المنصة المسجل', 'Net Recorded Income')}</span>
-              <div className="text-2xl font-black text-slate-900 dark:text-white font-mono">
-                {(adminData?.kpis?.totalCommissionSar ?? 0).toLocaleString()} {currencyLabel}
-              </div>
-            </div>
-            <div className="p-5 rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 shadow-sm space-y-1">
-              <span className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300">{tx('الرصيد المتاح لتسجيل التسوية', 'Available Settlement Balance')}</span>
-              <div className="text-2xl font-black text-[#0F5C5A] dark:text-[#C89B3C] font-mono">
-                {(adminData?.kpis?.availablePayoutSar ?? 0).toLocaleString()} {currencyLabel}
-              </div>
-            </div>
-            <div className="p-5 rounded-2xl bg-white dark:bg-[#0B1A19] border border-slate-200 dark:border-slate-800 shadow-sm space-y-1">
-              <span className="text-[11px] font-bold text-slate-500">{tx('إجمالي التسويات المسجلة', 'Total Recorded Settlements')}</span>
-              <div className="text-2xl font-black text-slate-900 dark:text-white font-mono">
-                {(adminData?.kpis?.totalPaidOutSar ?? 0).toLocaleString()} {currencyLabel}
-              </div>
-            </div>
-          </div>
-
-          {/* Pending Direct Transfers Queue */}
           <div className="p-6 rounded-3xl bg-white dark:bg-[#0B1A19] border border-[#C89B3C]/40 shadow-sm space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="font-extrabold text-slate-900 dark:text-white text-base flex items-center gap-2">
                 <Clock className="w-5 h-5 text-[#C89B3C]" />
-                <span>{tx('طلبات التحويل البنكي / إنستاباي بانتظار المراجعة', 'Pending Bank & InstaPay Transfers')}</span>
+                <span>{tx('طلبات التحويل البنكي / إنستاباي للجلسات الاختيارية', 'Pending Bank & InstaPay Transfers')}</span>
               </h3>
               <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-black">
                 {pendingTransfersQueue.length}
@@ -867,7 +761,7 @@ export const MonetizationModule: React.FC<MonetizationModuleProps> = ({
 
             {pendingTransfersQueue.length === 0 ? (
               <p className="text-xs text-slate-500 p-4 rounded-2xl bg-slate-50 dark:bg-white/5">
-                {tx('لا توجد تحويلات بانتظار المراجعة حالياً.', 'No pending bank or InstaPay transfers at the moment.')}
+                {tx('لا توجد تحويلات بانتظار المراجعة حالياً.', 'No pending transfers at the moment.')}
               </p>
             ) : (
               <div className="space-y-3">
@@ -894,10 +788,6 @@ export const MonetizationModule: React.FC<MonetizationModuleProps> = ({
                           </span>
                         </div>
                         <p className="text-slate-600 dark:text-slate-300">
-                          {tr.source_type === 'subscription'
-                            ? tx(`ترقية باقة (${tr.reference_id.toUpperCase()})`, `Subscription (${tr.reference_id.toUpperCase()})`)
-                            : tx('حجز جلسة استشارية', 'Consultation Booking')}
-                          {' • '}
                           {tx('مرجع التحويل:', 'Ref:')} <span className="font-mono font-bold">{proof?.senderReference || tr.provider_payment_id || '-'}</span>
                           {proof?.senderNameOrPhone ? ` • ${tx('المحوّل:', 'Sender:')} ${proof.senderNameOrPhone}` : ''}
                         </p>
@@ -909,7 +799,7 @@ export const MonetizationModule: React.FC<MonetizationModuleProps> = ({
                           onClick={() => handleBankTransferDecision(tr.id, 'approve')}
                           className="px-4 py-2 rounded-xl bg-[#0F5C5A] text-white font-extrabold hover:bg-[#157A77] transition disabled:opacity-50"
                         >
-                          {tx('تأكيد الاستلام والتفعيل', 'Confirm & Activate')}
+                          {tx('تأكيد الاستلام', 'Confirm')}
                         </button>
                         <button
                           type="button"
@@ -935,88 +825,58 @@ export const MonetizationModule: React.FC<MonetizationModuleProps> = ({
               </h3>
 
               <div className="space-y-3 text-xs">
-                <div>
-                  <label className="text-[11px] font-bold text-slate-500 block mb-1">
-                    {tx('اسم البنك (مثال: البنك الأهلي المصري / CIB / بنك مصر / الراجحي)', 'Bank Name (e.g., NBE / CIB / Banque Misr)')}
-                  </label>
-                  <input
-                    type="text"
-                    value={bankName}
-                    onChange={(e) => setBankName(e.target.value)}
-                    placeholder={tx('البنك الأهلي المصري', 'National Bank of Egypt')}
-                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5 font-bold"
-                  />
-                </div>
-                <div>
-                  <label className="text-[11px] font-bold text-slate-500 block mb-1">
-                    {tx('الاسم الكامل لصاحب الحساب البنكي الشخصي', 'Personal Account Holder Full Name')}
-                  </label>
-                  <input
-                    type="text"
-                    value={accountHolder}
-                    onChange={(e) => setAccountHolder(e.target.value)}
-                    placeholder={tx('الاسم كما هو مسجل في البنك...', 'Full legal name on bank account...')}
-                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5 font-bold"
-                  />
-                </div>
-                <div>
-                  <label className="text-[11px] font-bold text-slate-500 block mb-1">
-                    {tx('عنوان إنستاباي (InstaPay IPA أو رقم الموبايل المربوط)', 'InstaPay Handle (IPA e.g. name@instapay or Mobile #)')}
-                  </label>
+                <input
+                  type="text"
+                  value={bankName}
+                  onChange={(e) => setBankName(e.target.value)}
+                  placeholder={tx('اسم البنك (مثال: البنك الأهلي المصري / CIB)', 'Bank Name')}
+                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5 font-bold"
+                />
+                <input
+                  type="text"
+                  value={accountHolder}
+                  onChange={(e) => setAccountHolder(e.target.value)}
+                  placeholder={tx('الاسم الكامل لصاحب الحساب', 'Account Holder Name')}
+                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5 font-bold"
+                />
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={instapayHandle}
+                  onChange={(e) => setInstapayHandle(e.target.value)}
+                  placeholder="name@instapay or +2010xxxxxxxx"
+                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5 font-mono font-bold text-left"
+                />
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <input
                     type="text"
                     dir="ltr"
-                    value={instapayHandle}
-                    onChange={(e) => setInstapayHandle(e.target.value)}
-                    placeholder="name@instapay or +2010xxxxxxxx"
+                    value={iban}
+                    onChange={(e) => setIban(e.target.value)}
+                    placeholder="IBAN (EG... / SA...)"
                     className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5 font-mono font-bold text-left"
                   />
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="text-[11px] font-bold text-slate-500 block mb-1">
-                      {tx('رقم الآيبان الدولي (IBAN)', 'International IBAN')}
-                    </label>
-                    <input
-                      type="text"
-                      dir="ltr"
-                      value={iban}
-                      onChange={(e) => setIban(e.target.value)}
-                      placeholder="EG... / SA... / AE..."
-                      className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5 font-mono font-bold text-left"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[11px] font-bold text-slate-500 block mb-1">
-                      {tx('رمز السويفت الدولي (SWIFT / BIC)', 'SWIFT / BIC Code')}
-                    </label>
-                    <input
-                      type="text"
-                      dir="ltr"
-                      value={swiftCode}
-                      onChange={(e) => setSwiftCode(e.target.value)}
-                      placeholder="NBEGEGCX"
-                      className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5 font-mono font-bold text-left"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[11px] font-bold text-slate-500 block mb-1">
-                      {tx('رقم الحساب البنكي (اختياري)', 'Bank Account Number (Optional)')}
-                    </label>
-                    <input
-                      type="text"
-                      dir="ltr"
-                      value={accountNumber}
-                      onChange={(e) => setAccountNumber(e.target.value)}
-                      placeholder="000000000000"
-                      className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5 font-mono font-bold text-left"
-                    />
-                  </div>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={swiftCode}
+                    onChange={(e) => setSwiftCode(e.target.value)}
+                    placeholder="SWIFT / BIC"
+                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5 font-mono font-bold text-left"
+                  />
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={accountNumber}
+                    onChange={(e) => setAccountNumber(e.target.value)}
+                    placeholder={tx('رقم الحساب', 'Account #')}
+                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5 font-mono font-bold text-left"
+                  />
                 </div>
 
                 <label className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-slate-800 cursor-pointer">
                   <span className="font-bold text-slate-700 dark:text-slate-200">
-                    {tx('إظهار الدفع بالتحويل الشخصي وإنستاباي للعملاء', 'Enable InstaPay & Personal Bank Transfer at Checkout')}
+                    {tx('إظهار التحويل المباشر لحجز المستشارين', 'Enable Direct Transfer for Optional Consultations')}
                   </span>
                   <input
                     type="checkbox"
@@ -1026,32 +886,12 @@ export const MonetizationModule: React.FC<MonetizationModuleProps> = ({
                   />
                 </label>
 
-                <div className="flex items-center justify-between pt-1">
-                  <span className="font-bold">{tx('دورية التسوية المفضلة:', 'Preferred Settlement Cycle:')}</span>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setPayoutSchedule('weekly')}
-                      className={`px-3 py-1.5 rounded-xl font-bold ${payoutSchedule === 'weekly' ? 'bg-[#0F5C5A] text-white' : 'bg-slate-100 dark:bg-slate-800'}`}
-                    >
-                      {tx('أسبوعي', 'Weekly')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPayoutSchedule('monthly')}
-                      className={`px-3 py-1.5 rounded-xl font-bold ${payoutSchedule === 'monthly' ? 'bg-[#0F5C5A] text-white' : 'bg-slate-100 dark:bg-slate-800'}`}
-                    >
-                      {tx('شهري', 'Monthly')}
-                    </button>
-                  </div>
-                </div>
-
                 {bankError && (
                   <div className="p-2.5 rounded-xl bg-rose-100 text-rose-800 font-bold text-center">{bankError}</div>
                 )}
                 {isBankSaved && (
                   <div className="p-2.5 rounded-xl bg-emerald-100 text-emerald-900 font-bold text-center">
-                    {tx('تم حفظ بيانات حسابك الشخصي بنجاح وتفعيل استقبال التحويلات!', 'Personal bank & InstaPay settings saved!')}
+                    {tx('تم حفظ بيانات حسابك الشخصي بنجاح!', 'Personal bank settings saved!')}
                   </div>
                 )}
                 {payoutMessage && (
@@ -1064,7 +904,7 @@ export const MonetizationModule: React.FC<MonetizationModuleProps> = ({
                     onClick={handleSaveBankSettings}
                     className="flex-1 py-3 rounded-2xl bg-[#0F5C5A] text-white font-extrabold hover:bg-[#157A77] transition"
                   >
-                    {tx('حفظ بيانات الحساب الشخصي', 'Save Personal Bank Details')}
+                    {tx('حفظ بيانات الحساب الشخصي', 'Save Bank Details')}
                   </button>
                   <button
                     type="button"
@@ -1072,7 +912,7 @@ export const MonetizationModule: React.FC<MonetizationModuleProps> = ({
                     className="py-3 px-4 rounded-2xl bg-amber-500 text-slate-950 font-black flex items-center justify-center gap-1.5"
                   >
                     <Zap className="w-4 h-4" />
-                    <span>{tx('تسجيل قيد تسوية', 'Record Settlement')} ({(adminData?.kpis?.availablePayoutSar ?? 0).toLocaleString()} {currencyLabel})</span>
+                    <span>{tx('تسجيل قيد تسوية', 'Record Settlement')}</span>
                   </button>
                 </div>
               </div>
@@ -1081,7 +921,7 @@ export const MonetizationModule: React.FC<MonetizationModuleProps> = ({
             <div className="p-6 rounded-3xl bg-white dark:bg-[#0B1A19] border border-slate-200 dark:border-slate-800 space-y-4 shadow-sm">
               <h3 className="font-extrabold text-slate-900 dark:text-white text-base flex items-center gap-2">
                 <Receipt className="w-5 h-5 text-blue-600" />
-                <span>{tx('سجل التسويات المحاسبية (Settlement Ledger)', 'Settlement Ledger')}</span>
+                <span>{tx('سجل التسويات المحاسبية', 'Settlement Ledger')}</span>
               </h3>
               {(adminData?.payouts || []).length === 0 ? (
                 <div className="p-6 rounded-2xl bg-slate-50 dark:bg-white/5 text-center text-xs font-bold text-slate-500">
@@ -1095,7 +935,6 @@ export const MonetizationModule: React.FC<MonetizationModuleProps> = ({
                         <th className="py-2">{tx('المرجع', 'Reference')}</th>
                         <th className="py-2">{tx('التاريخ', 'Date')}</th>
                         <th className="py-2">{tx('المبلغ', 'Amount')}</th>
-                        <th className="py-2">{tx('الحالة', 'Status')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -1104,7 +943,6 @@ export const MonetizationModule: React.FC<MonetizationModuleProps> = ({
                           <td className="py-2.5 font-mono text-[11px]">{po.reference}</td>
                           <td className="py-2.5">{po.created_at}</td>
                           <td className="py-2.5 font-mono font-bold text-emerald-600">{Number(po.amount_sar).toLocaleString()} {currencyLabel}</td>
-                          <td className="py-2.5"><span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 text-[10px] font-bold">{po.status}</span></td>
                         </tr>
                       ))}
                     </tbody>
@@ -1116,71 +954,112 @@ export const MonetizationModule: React.FC<MonetizationModuleProps> = ({
         </div>
       )}
 
-      {/* VIEW 3 (PUBLIC USER & ADMIN): SUBSCRIPTION PRICING & PERSONAL INVOICES */}
+      {/* VIEW 3 (PUBLIC USER & ADMIN): 100% FREE PLATFORM, 4 AI MODELS & SPONSORSHIPS */}
       {activeSubTab === 'pricing' && (
         <div className="space-y-8 animate-in fade-in">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            <div className="p-5 rounded-2xl bg-white dark:bg-[#0B1A19] border border-slate-200 dark:border-slate-800 shadow-sm space-y-2">
-              <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-950/50 text-[#0F5C5A] dark:text-[#C89B3C] flex items-center justify-center"><Crown className="w-5 h-5" /></div>
-              <h3 className="font-extrabold text-base">{tx('1. اشتراكات أسرية مرنة', '1. Flexible Family Plans')}</h3>
-              <p className="text-xs text-slate-500">
+          {/* 4 Specialized AI Advisors Showcase */}
+          <div className="space-y-4">
+            <div className="text-center space-y-1.5">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 text-[11px] font-black">
+                <CheckCircle className="w-3.5 h-3.5" />
+                <span>{tx('مفتوحة مجاناً بالكامل • 30 رسالة يومياً', '100% Free Access • 30 Messages Daily')}</span>
+              </span>
+              <h2 className="text-2xl font-black text-slate-900 dark:text-white">
+                {tx('موديلات الذكاء الاصطناعي المتخصصة في ميثاق', 'Specialized AI Advisor Modules in Mithaq')}
+              </h2>
+              <p className="text-xs text-slate-500 max-w-2xl mx-auto">
                 {tx(
-                  `تبدأ من ${formatPrice(199)} شهرياً للوصول غير المحدود لمستشارك الذكي وتحليل العلاقات.`,
-                  `Starting at ${formatPrice(199)}/month for unlimited Smart Advisor counseling and relationship analytics.`
+                  'كل جانب من جوانب الأسرة له موديل ذكاء اصطناعي مدرب خصيصاً لإرشاده بدقة، وجميع الوحدات والتقييمات والأكاديمية مفتوحة مجاناً بدون أي اشتراك مدفوع.',
+                  'Each aspect of family life has a dedicated AI specialist, and all tools, assessments, dialogue analysis, and courses are completely free.'
                 )}
               </p>
             </div>
-            <div className="p-5 rounded-2xl bg-white dark:bg-[#0B1A19] border border-slate-200 dark:border-slate-800 shadow-sm space-y-2">
-              <div className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-950/50 text-[#C89B3C] flex items-center justify-center"><Video className="w-5 h-5" /></div>
-              <h3 className="font-extrabold text-base">{tx('2. جلسات استشارية معتمدة', '2. Certified Live Sessions')}</h3>
-              <p className="text-xs text-slate-500">
-                {tx(
-                  'خصم 10% لمشتركي Plus، وجلسات مشمولة مجاناً لمشتركي باقة VIP.',
-                  '10% off for Plus members, and complimentary consultations included in VIP.'
-                )}
-              </p>
-            </div>
-            <div className="p-5 rounded-2xl bg-white dark:bg-[#0B1A19] border border-slate-200 dark:border-slate-800 shadow-sm space-y-2">
-              <div className="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-950/50 text-blue-600 flex items-center justify-center"><Building2 className="w-5 h-5" /></div>
-              <h3 className="font-extrabold text-base">{tx('3. دفع آمن في الوطن العربي', '3. Pan-Arab Flexible Payments')}</h3>
-              <p className="text-xs text-slate-500">
-                {tx(
-                  'إنستاباي في مصر، التحويل البنكي الدولي (IBAN / SWIFT) من الخليج والوطن العربي، أو البطاقات والمحافظ الإلكترونية.',
-                  'InstaPay in Egypt, international IBAN/SWIFT transfers across the Arab world, plus cards and wallets.'
-                )}
-              </p>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {SPECIALIZED_AI_MODELS.map((model) => (
+                <div
+                  key={model.id}
+                  className="p-6 rounded-3xl bg-white dark:bg-[#0B1A19] border border-slate-200 dark:border-slate-800 shadow-sm space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#0F5C5A]/10 text-[#0F5C5A] dark:text-[#C89B3C] text-[10px] font-black">
+                      <Bot className="w-3.5 h-3.5" />
+                      <span>{isAr ? model.badgeAr : model.badgeEn}</span>
+                    </span>
+                    <span className="text-[11px] font-black text-emerald-600">{tx('مجاناً 100%', '100% Free')}</span>
+                  </div>
+                  <h3 className="text-base font-black text-slate-900 dark:text-white">
+                    {isAr ? model.titleAr : model.titleEn}
+                  </h3>
+                  <p className="text-xs text-slate-500 leading-relaxed">
+                    {isAr ? model.descriptionAr : model.descriptionEn}
+                  </p>
+                </div>
+              ))}
             </div>
           </div>
 
-          {/* Pending Direct Bank Transfers Banner for User */}
+          {/* Live AdSlot Preview */}
+          <AdSlot variant="banner" />
+
+          {/* Sponsorship & Ethical Advertising Partner Info */}
+          <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-[#0B1A19] border-2 border-[#C89B3C]/40 shadow-sm grid grid-cols-1 lg:grid-cols-3 gap-6 items-center">
+            <div className="lg:col-span-2 space-y-3">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#C89B3C]/20 text-[#0F5C5A] dark:text-[#C89B3C] text-[11px] font-black">
+                <Megaphone className="w-3.5 h-3.5" />
+                <span>{tx('أعلن معنا • رعاية المنصة الخدمية', 'Advertise With Us • Platform Sponsorship')}</span>
+              </div>
+              <h3 className="text-xl font-black text-slate-900 dark:text-white">
+                {tx('ساهم في إبقاء منصة ميثاق مجانية لكل أسرة عربية', 'Partner With Mithaq to Keep Family Care Free')}
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-600 dark:text-slate-300">
+                <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> {tx('ظهور راقٍ في الصفحات التثقيفية وصفحة البداية', 'Clean visibility across Start Page, Articles & Audio')}</div>
+                <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> {tx('دعم كامل لإعلانات Google AdSense والرعاة المباشرين', 'Google AdSense & Direct Sponsor banner support')}</div>
+                <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> {tx('جمهور مستهدف من الأسر في مصر والخليج والوطن العربي', 'Arab families across Egypt, GCC & MENA')}</div>
+                <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-500 shrink-0" /> {tx('تلتزم الإعلانات بالذوق العام والقيم الأسرية', 'Family-safe, ethical advertising standards')}</div>
+              </div>
+            </div>
+
+            <div className="p-5 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-slate-800 space-y-3 text-center">
+              <p className="text-xs font-extrabold text-slate-700 dark:text-slate-200">
+                {tx('للتعاقد الإعلاني أو الرعاية الرسمية:', 'For Advertising & Sponsorship Inquiries:')}
+              </p>
+              <p dir="ltr" className="text-xs font-mono font-bold text-[#0F5C5A] dark:text-[#C89B3C]">
+                {sponsorEmail || 'mhenedy87@gmail.com'}
+              </p>
+              <a
+                href={`mailto:${sponsorEmail || 'mhenedy87@gmail.com'}?subject=${encodeURIComponent(
+                  isAr ? 'طلب حجز مساحة إعلانية في منصة ميثاق' : 'Mithaq Sponsorship Inquiry'
+                )}`}
+                className="w-full py-3 rounded-2xl bg-[#0F5C5A] hover:bg-[#157A77] text-white font-black text-xs flex items-center justify-center gap-2 transition shadow-md"
+              >
+                <Mail className="w-4 h-4 text-[#C89B3C]" />
+                <span>{tx('تواصل لإضافة إعلانك الآن', 'Contact to Sponsor')}</span>
+              </a>
+            </div>
+          </div>
+
+          {/* Pending Direct Bank Transfers Banner (if user booked an optional live consultant session) */}
           {user.isAuthenticated && myPendingTransfers.length > 0 && (
             <div className="p-5 rounded-3xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 space-y-3">
               <h3 className="font-extrabold text-sm text-amber-900 dark:text-amber-200 flex items-center gap-2">
                 <Clock className="w-4 h-4" />
-                <span>{tx('حالة طلبات التحويل البنكي / إنستاباي الخاصة بك', 'Your Direct Bank / InstaPay Transfer Requests')}</span>
+                <span>{tx('حالة تحويلات الجلسات الاستشارية الخاصة بك', 'Your Live Consultation Transfers')}</span>
               </h3>
               <div className="space-y-2">
                 {myPendingTransfers.map((tr) => (
                   <div key={tr.id} className="p-3 rounded-2xl bg-white dark:bg-[#0B1A19] border border-amber-200/70 dark:border-amber-900 flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div>
-                      <span className="font-bold">
-                        {tr.source_type === 'subscription'
-                          ? tx(`اشتراك (${tr.reference_id.toUpperCase()})`, `Plan (${tr.reference_id.toUpperCase()})`)
-                          : tx('حجز جلسة استشارية', 'Consultation')}
-                      </span>
+                      <span className="font-bold">{tx('حجز جلسة استشارية', 'Consultation')}</span>
                       <span className="text-slate-400 mx-2">•</span>
                       <span className="font-mono font-bold text-[#0F5C5A] dark:text-[#C89B3C]">
                         {(tr.total_halalas / 100).toFixed(2)} {currencyLabel}
                       </span>
                     </div>
-                    <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
-                      tr.status === 'rejected'
-                        ? 'bg-rose-100 text-rose-800'
-                        : 'bg-amber-100 text-amber-900'
-                    }`}>
+                    <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900">
                       {tr.status === 'rejected'
-                        ? tx('مرفوض - يرجى التواصل أو المحاولة مجدداً', 'Rejected - please retry')
-                        : tx('قيد المراجعة وتأكيد الاستلام', 'Awaiting Admin Verification')}
+                        ? tx('مرفوض - يرجى المراجعة', 'Rejected')
+                        : tx('قيد المراجعة', 'Awaiting Verification')}
                     </span>
                   </div>
                 ))}
@@ -1188,141 +1067,12 @@ export const MonetizationModule: React.FC<MonetizationModuleProps> = ({
             </div>
           )}
 
-          <div className="space-y-6 pt-2">
-            <div className="flex flex-col items-center justify-center gap-3">
-              <h2 className="text-2xl font-black text-slate-900 dark:text-white text-center">
-                {tx('اختر الباقة المناسبة لاحتياجات أسرتك', 'Choose Your Family Subscription Plan')}
-              </h2>
-              <div className="flex flex-wrap items-center justify-center gap-3">
-                <div className="inline-flex items-center p-1.5 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                  <button
-                    onClick={() => setBillingCycle('monthly')}
-                    className={`px-5 py-2 rounded-xl text-xs font-bold transition ${
-                      billingCycle === 'monthly' ? 'bg-[#0F5C5A] text-white shadow-md' : 'text-slate-600 dark:text-slate-400'
-                    }`}
-                  >
-                    {tx('دفع شهري', 'Monthly')}
-                  </button>
-                  <button
-                    onClick={() => setBillingCycle('yearly')}
-                    className={`px-5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
-                      billingCycle === 'yearly' ? 'bg-[#0F5C5A] text-white shadow-md' : 'text-slate-600 dark:text-slate-400'
-                    }`}
-                  >
-                    <span>{tx('دفع سنوي', 'Yearly')}</span>
-                    <span className="px-2 py-0.5 rounded-full bg-[#C89B3C] text-slate-950 font-extrabold text-[10px]">
-                      {tx('خصم 25%', 'Save 25%')}
-                    </span>
-                  </button>
-                </div>
-
-                <select
-                  aria-label={tx('عملة العرض', 'Display Currency')}
-                  value={currency}
-                  onChange={(e) => setCurrency(e.target.value as SupportedCurrency)}
-                  className="px-3.5 py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-black text-[#0F5C5A] dark:text-[#C89B3C] cursor-pointer"
-                >
-                  {SUPPORTED_CURRENCIES.map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {isAr ? c.labelAr : c.labelEn}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pt-2">
-              {plans.map((plan) => {
-                const isCurrent = user.subscription === plan.id;
-                const price = billingCycle === 'monthly' ? plan.priceMonthly : plan.priceYearly;
-
-                return (
-                  <div key={plan.id} className={`relative rounded-3xl p-6 border transition flex flex-col justify-between shadow-sm hover:shadow-xl ${plan.color}`}>
-                    {plan.popular && (
-                      <div className={`absolute -top-3.5 ${isAr ? 'right-6' : 'left-6'} px-3.5 py-1 rounded-full bg-[#0F5C5A] text-white font-extrabold text-[11px] shadow-md flex items-center gap-1`}>
-                        <Sparkles className="w-3.5 h-3.5 text-[#C89B3C]" />
-                        <span>{plan.badge}</span>
-                      </div>
-                    )}
-
-                    <div className="space-y-4">
-                      <div>
-                        <h3 className="text-xl font-black text-slate-900 dark:text-white">{plan.name}</h3>
-                        <p className="text-xs text-slate-500 mt-1 leading-relaxed font-medium">{plan.description}</p>
-                      </div>
-
-                      <div className="pt-2">
-                        <div className="flex items-baseline gap-1">
-                          <span className="text-3xl font-black text-slate-900 dark:text-white">
-                            {price === 0 ? tx('مجاناً', 'Free') : formatPrice(price)}
-                          </span>
-                          {price > 0 && (
-                            <span className="text-xs text-slate-500 font-bold">
-                              / {billingCycle === 'monthly' ? tx('شهرياً', 'mo') : tx('سنوياً', 'yr')}
-                            </span>
-                          )}
-                        </div>
-                        {billingCycle === 'yearly' && price > 0 && (
-                          <p className="text-[11px] text-emerald-600 font-bold mt-1">
-                            {tx(
-                              `توفير ${formatPrice(plan.priceMonthly * 12 - plan.priceYearly)} سنوياً`,
-                              `Save ${formatPrice(plan.priceMonthly * 12 - plan.priceYearly)}/year`
-                            )}
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="space-y-2.5 pt-4 border-t border-slate-200 dark:border-slate-800">
-                        <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-                          {tx('المزايا المشمولة:', 'Included Features:')}
-                        </span>
-                        {plan.features.map((feat, idx) => (
-                          <div key={idx} className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-300">
-                            <Check className="w-4 h-4 text-[#0F5C5A] dark:text-[#C89B3C] shrink-0 mt-0.5" />
-                            <span>{feat}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="pt-6 mt-6 border-t border-slate-100 dark:border-slate-800/80">
-                      {isCurrent ? (
-                        <div className="w-full py-3 rounded-2xl bg-emerald-100 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300 font-extrabold text-xs flex items-center justify-center gap-2">
-                          <CheckCircle className="w-4 h-4 text-emerald-600" />
-                          <span>{tx('باقتك الحالية المفعّلة', 'Current Active Plan')}</span>
-                        </div>
-                      ) : plan.id === 'free' ? (
-                        <button disabled className="w-full py-3 rounded-2xl bg-slate-100 text-slate-400 dark:bg-slate-800 font-bold text-xs cursor-not-allowed">
-                          {tx('الباقة الافتراضية المجانية', 'Default Free Plan')}
-                        </button>
-                      ) : (
-                        <button
-                          onClick={() => handleSubscribeClick(plan.id)}
-                          className={`w-full py-3.5 rounded-2xl font-black text-xs transition shadow-md flex items-center justify-center gap-2 ${
-                            plan.id === 'vip' ? 'bg-[#C89B3C] hover:bg-[#b58a32] text-slate-950' : 'bg-[#0F5C5A] hover:bg-[#157A77] text-white'
-                          }`}
-                        >
-                          <CreditCard className="w-4 h-4" />
-                          <span>
-                            {user.isAuthenticated
-                              ? tx(`الترقية إلى ${plan.name}`, `Upgrade to ${plan.name}`)
-                              : tx('تسجيل الدخول والترقية', 'Sign In to Upgrade')}
-                          </span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
           {/* USER PERSONAL INVOICES SECTION */}
           {user.isAuthenticated && myInvoices.length > 0 && (
             <div className="p-6 rounded-3xl bg-white dark:bg-[#0B1A19] border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
               <h3 className="font-extrabold text-base text-slate-900 dark:text-white flex items-center gap-2">
                 <Receipt className="w-5 h-5 text-[#C89B3C]" />
-                <span>{tx('سجل فواتيرك ومدفوعاتك الشخصية', 'Your Personal Invoices & Payments')}</span>
+                <span>{tx('سجل فواتيرك السابقة', 'Your Past Invoices')}</span>
               </h3>
               <div className="overflow-x-auto">
                 <table className={`w-full ${isAr ? 'text-right' : 'text-left'} text-xs`}>
@@ -1330,8 +1080,7 @@ export const MonetizationModule: React.FC<MonetizationModuleProps> = ({
                     <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-bold">
                       <th className="py-2">{tx('رقم الفاتورة', 'Invoice #')}</th>
                       <th className="py-2">{tx('الخدمة', 'Service')}</th>
-                      <th className="py-2">{tx('الوسيلة', 'Method')}</th>
-                      <th className="py-2">{tx('الإجمالي (شامل 14% VAT)', 'Total (incl. 14% VAT)')}</th>
+                      <th className="py-2">{tx('الإجمالي', 'Total')}</th>
                       <th className="py-2">{tx('التاريخ', 'Date')}</th>
                     </tr>
                   </thead>
@@ -1341,10 +1090,9 @@ export const MonetizationModule: React.FC<MonetizationModuleProps> = ({
                         <td className="py-2.5 font-mono font-bold text-[#0F5C5A] dark:text-[#C89B3C]">{inv.invoice_number}</td>
                         <td className="py-2.5 font-bold">
                           {inv.source_type === 'subscription'
-                            ? tx(`اشتراك باقة ${inv.reference_id.toUpperCase()}`, `${inv.reference_id.toUpperCase()} Plan`)
+                            ? tx('عضوية ميثاق', 'Mithaq Plan')
                             : tx('حجز جلسة استشارية', 'Consultation Booking')}
                         </td>
-                        <td className="py-2.5 uppercase font-mono">{inv.method}</td>
                         <td className="py-2.5 font-mono font-black text-emerald-600">{(inv.total_halalas / 100).toFixed(2)} {currencyLabel}</td>
                         <td className="py-2.5 text-slate-500">{new Date(inv.paid_at).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US')}</td>
                       </tr>
@@ -1354,383 +1102,6 @@ export const MonetizationModule: React.FC<MonetizationModuleProps> = ({
               </div>
             </div>
           )}
-        </div>
-      )}
-
-      {/* CHECKOUT MODAL */}
-      {isCheckoutOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-[#0B1A19] rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-6 max-h-[90vh] overflow-y-auto animate-in zoom-in-95">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
-              <div className="flex items-center gap-2">
-                <div className="p-2 rounded-xl bg-emerald-100 dark:bg-emerald-950/50 text-[#0F5C5A]">
-                  <CreditCard className="w-5 h-5 text-[#0F5C5A] dark:text-[#C89B3C]" />
-                </div>
-                <div>
-                  <h3 className="font-extrabold text-slate-900 dark:text-white text-base">
-                    {directTransferData ? tx('إتمام التحويل البنكي / إنستاباي', 'Complete Bank / InstaPay Transfer') : tx('بوابة الدفع الفوري', 'Checkout')}
-                  </h3>
-                  <p className="text-[11px] text-slate-500">
-                    {tx('ترقية حسابك إلى', 'Upgrade to')} {currentPlanObj.name}
-                  </p>
-                </div>
-              </div>
-              <button onClick={resetCheckoutState} className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400">
-                ✕
-              </button>
-            </div>
-
-            {isPaidSuccess && invoiceDetails ? (
-              <div className="space-y-5 text-center py-2">
-                <div className="w-14 h-14 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
-                  <CheckCircle className="w-8 h-8" />
-                </div>
-                <div>
-                  <h4 className="text-xl font-black text-slate-900 dark:text-white">
-                    {tx('تم الدفع وتفعيل الباقة بنجاح!', 'Payment Confirmed & Plan Activated!')}
-                  </h4>
-                  <p className="text-xs text-slate-500 mt-1">
-                    {tx('تم تسجيل العملية في قاعدة البيانات وإصدار الفاتورة.', 'Transaction recorded and invoice issued.')}
-                  </p>
-                </div>
-
-                <div className={`p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 ${isAr ? 'text-right' : 'text-left'} text-xs space-y-2`}>
-                  <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-800 font-mono text-[11px] text-slate-500">
-                    <span>{tx('رقم الفاتورة:', 'Invoice #:')} {invoiceDetails.invoiceNumber}</span>
-                    <span>{invoiceDetails.date}</span>
-                  </div>
-                  <div className="flex justify-between"><span className="text-slate-500">{tx('الباقة:', 'Plan:')}</span><span className="font-bold">{invoiceDetails.planName}</span></div>
-                  <div className="flex justify-between"><span className="text-slate-500">{tx('المبلغ قبل الضريبة:', 'Subtotal:')}</span><span className="font-bold">{invoiceDetails.subtotal} {currencyLabel}</span></div>
-                  <div className="flex justify-between"><span className="text-slate-500">{tx('ضريبة القيمة المضافة (14%):', 'VAT (14%):')}</span><span className="font-bold">{invoiceDetails.vat} {currencyLabel}</span></div>
-                  <div className="flex justify-between pt-2 border-t border-slate-200 dark:border-slate-800 text-sm font-black text-[#0F5C5A] dark:text-[#C89B3C]">
-                    <span>{tx('الإجمالي المدفوع:', 'Total Paid:')}</span>
-                    <span>{invoiceDetails.total} {currencyLabel}</span>
-                  </div>
-                </div>
-
-                <div className="flex gap-3">
-                  <button onClick={() => window.print()} className="flex-1 py-3 rounded-2xl bg-slate-100 dark:bg-slate-800 font-bold text-xs flex items-center justify-center gap-1.5">
-                    <Printer className="w-4 h-4" />
-                    <span>{tx('طباعة الفاتورة', 'Print Invoice')}</span>
-                  </button>
-                  <button onClick={resetCheckoutState} className="flex-1 py-3 rounded-2xl bg-[#0F5C5A] text-white font-bold text-xs">
-                    {tx('العودة للمنصة', 'Back to Platform')}
-                  </button>
-                </div>
-              </div>
-            ) : isDirectSubmitted ? (
-              <div className="space-y-4 text-center py-4">
-                <div className="w-14 h-14 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
-                  <CheckCircle className="w-8 h-8" />
-                </div>
-                <h4 className="text-lg font-black text-slate-900 dark:text-white">
-                  {tx('تم استلام بيانات التحويل للمراجعة!', 'Transfer Proof Submitted!')}
-                </h4>
-                <p className="text-xs text-slate-500 leading-relaxed">
-                  {tx(
-                    'سيتم مطابقة المبلغ على الحساب البنكي / إنستاباي وتفعيل باقتك وإصدار الفاتورة فوراً.',
-                    'We will verify the incoming transfer on the bank / InstaPay account and activate your plan right away.'
-                  )}
-                </p>
-                <button
-                  onClick={resetCheckoutState}
-                  className="w-full py-3 rounded-2xl bg-[#0F5C5A] text-white font-bold text-xs"
-                >
-                  {tx('العودة للمنصة', 'Done')}
-                </button>
-              </div>
-            ) : directTransferData ? (
-              <form onSubmit={handleSubmitTransferProof} className="space-y-4 text-xs">
-                <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 space-y-1">
-                  <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 block">
-                    {tx('المبلغ المطلوب تحويله:', 'Exact Amount to Transfer:')}
-                  </span>
-                  <div className="text-2xl font-black font-mono text-[#0F5C5A] dark:text-[#C89B3C]">
-                    {currency !== 'EGP'
-                      ? `${formatPrice(directTransferData.summary.totalEgp)} (${directTransferData.summary.totalEgp.toFixed(2)} ${currencyLabel})`
-                      : `${directTransferData.summary.totalEgp.toFixed(2)} ${currencyLabel}`}
-                  </div>
-                </div>
-
-                <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2.5">
-                  <p className="font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
-                    <Landmark className="w-4 h-4 text-[#C89B3C]" />
-                    <span>{tx('بيانات الحساب المستلم (إنستاباي / تحويل بنكي دولي):', 'Recipient Bank / InstaPay / International Wire:')}</span>
-                  </p>
-                  <div className="flex justify-between items-center">
-                    <span className="text-slate-500">{tx('البنك:', 'Bank:')}</span>
-                    <span className="font-bold">{directTransferData.bankDetails.bankName}</span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-slate-500">{tx('اسم المستفيد:', 'Beneficiary:')}</span>
-                    <span className="font-bold">{directTransferData.bankDetails.accountHolder}</span>
-                  </div>
-                  {directTransferData.bankDetails.instapayHandle && (
-                    <div className="flex justify-between items-center gap-2 pt-1 border-t border-slate-200 dark:border-slate-800">
-                      <span className="text-slate-500">InstaPay:</span>
-                      <div className="flex items-center gap-1.5">
-                        <code dir="ltr" className="font-mono font-bold text-[#0F5C5A] dark:text-[#C89B3C]">
-                          {directTransferData.bankDetails.instapayHandle}
-                        </code>
-                        <button
-                          type="button"
-                          onClick={() => handleCopyValue('ipa', directTransferData.bankDetails.instapayHandle)}
-                          className="p-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
-                        >
-                          {copiedField === 'ipa' ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                  {directTransferData.bankDetails.iban && (
-                    <div className="flex justify-between items-center gap-2 pt-1 border-t border-slate-200 dark:border-slate-800">
-                      <span className="text-slate-500">IBAN:</span>
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <code dir="ltr" className="font-mono font-bold text-[11px] truncate text-[#0F5C5A] dark:text-[#C89B3C]">
-                          {directTransferData.bankDetails.iban}
-                        </code>
-                        <button
-                          type="button"
-                          onClick={() => handleCopyValue('iban', directTransferData.bankDetails.iban)}
-                          className="p-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shrink-0"
-                        >
-                          {copiedField === 'iban' ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                  {directTransferData.bankDetails.swiftCode && (
-                    <div className="flex justify-between items-center gap-2 pt-1 border-t border-slate-200 dark:border-slate-800">
-                      <span className="text-slate-500">SWIFT / BIC:</span>
-                      <div className="flex items-center gap-1.5">
-                        <code dir="ltr" className="font-mono font-bold text-[#0F5C5A] dark:text-[#C89B3C]">
-                          {directTransferData.bankDetails.swiftCode}
-                        </code>
-                        <button
-                          type="button"
-                          onClick={() => handleCopyValue('swift', directTransferData.bankDetails.swiftCode!)}
-                          className="p-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
-                        >
-                          {copiedField === 'swift' ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                  {directTransferData.bankDetails.accountNumber && (
-                    <div className="flex justify-between items-center gap-2 pt-1 border-t border-slate-200 dark:border-slate-800">
-                      <span className="text-slate-500">{tx('رقم الحساب:', 'Account #:')}</span>
-                      <div className="flex items-center gap-1.5">
-                        <code dir="ltr" className="font-mono font-bold text-[#0F5C5A] dark:text-[#C89B3C]">
-                          {directTransferData.bankDetails.accountNumber}
-                        </code>
-                        <button
-                          type="button"
-                          onClick={() => handleCopyValue('acc', directTransferData.bankDetails.accountNumber)}
-                          className="p-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
-                        >
-                          {copiedField === 'acc' ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <div className="space-y-2.5">
-                  <div>
-                    <label className="font-bold block mb-1">
-                      {tx('رقم مرجع التحويل / العملية (Reference Number)', 'Transfer Reference / Transaction ID')}
-                    </label>
-                    <input
-                      type="text"
-                      dir="ltr"
-                      value={senderReference}
-                      onChange={(e) => setSenderReference(e.target.value)}
-                      placeholder="e.g. IPN-123456789"
-                      className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5 font-mono text-left"
-                    />
-                  </div>
-                  <div>
-                    <label className="font-bold block mb-1">
-                      {tx('اسم المحوِّل أو رقم الموبايل / عنوان إنستاباي الخاص بك', 'Sender Name / Phone / InstaPay Address')}
-                    </label>
-                    <input
-                      type="text"
-                      value={senderNameOrPhone}
-                      onChange={(e) => setSenderNameOrPhone(e.target.value)}
-                      placeholder={tx('الاسم أو 010xxxxxxxx', 'Name or phone number')}
-                      className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2.5 font-bold"
-                    />
-                  </div>
-                  <div>
-                    <label className="font-bold block mb-1">{tx('ملاحظات إضافية (اختياري)', 'Notes (Optional)')}</label>
-                    <input
-                      type="text"
-                      value={transferNotes}
-                      onChange={(e) => setTransferNotes(e.target.value)}
-                      placeholder={tx('أي تفاصيل تساعد في تسريع المطابقة...', 'Optional transfer note...')}
-                      className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2"
-                    />
-                  </div>
-                </div>
-
-                {checkoutError && (
-                  <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 text-rose-700 text-xs font-bold">
-                    {checkoutError}
-                  </div>
-                )}
-
-                <button
-                  type="submit"
-                  disabled={isProcessing}
-                  className="w-full py-3.5 rounded-2xl bg-[#0F5C5A] hover:bg-[#157A77] text-white font-black text-xs transition shadow-lg disabled:opacity-50"
-                >
-                  {isProcessing
-                    ? tx('جاري الإرسال...', 'Submitting...')
-                    : tx('تم التحويل — إرسال بيانات التأكيد', 'I Have Transferred — Submit Confirmation')}
-                </button>
-              </form>
-            ) : (
-              <div className="space-y-4">
-                <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
-                  <div className="flex justify-between text-xs"><span className="font-bold">{tx('الباقة المختارة:', 'Selected Plan:')}</span><span className="font-extrabold text-[#0F5C5A] dark:text-[#C89B3C]">{currentPlanObj.name}</span></div>
-                  <div className="flex justify-between text-xs"><span className="text-slate-500">{tx('سعر الاشتراك:', 'Subtotal:')}</span><span className="font-bold">{formatPrice(rawPrice)}</span></div>
-                  <div className="flex justify-between text-xs"><span className="text-slate-500">{tx('ضريبة القيمة المضافة VAT (14%):', 'VAT (14%):')}</span><span className="font-bold">{formatPrice(vatAmount, { exactEgpDecimals: true })}</span></div>
-                  <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex justify-between items-center text-sm">
-                    <span className="font-black">{tx('المبلغ الإجمالي المستحق:', 'Total Due:')}</span>
-                    <span className="text-base font-black text-[#0F5C5A] dark:text-[#C89B3C]">
-                      {currency !== 'EGP'
-                        ? `${formatPrice(totalPrice)} (${totalPrice} ${currencyLabel})`
-                        : `${totalPrice} ${currencyLabel}`}
-                    </span>
-                  </div>
-                  {gatewayConfig.provider === 'kashier' && gatewayConfig.currency && gatewayConfig.currency !== 'EGP' && (
-                    <div className="text-[11px] font-bold text-slate-500 pt-1">
-                      Kashier: {(totalPrice * (gatewayConfig.exchangeRate || 1)).toFixed(2)} {gatewayConfig.currency}
-                    </div>
-                  )}
-                </div>
-
-                <div className="space-y-2">
-                  <span className="text-xs font-bold block">{tx('طريقة الدفع:', 'Payment Method:')}</span>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                    {directBank?.isConfigured && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => setPaymentMethod('instapay')}
-                          className={`p-3 rounded-2xl border text-xs font-bold flex flex-col items-center gap-1 ${
-                            paymentMethod === 'instapay'
-                              ? 'border-[#0F5C5A] bg-emerald-50 dark:bg-emerald-950/40 text-[#0F5C5A] dark:text-[#C89B3C]'
-                              : 'border-slate-200 dark:border-slate-800'
-                          }`}
-                        >
-                          <Zap className="w-5 h-5 text-[#C89B3C]" />
-                          <span>{tx('إنستاباي (InstaPay)', 'InstaPay Direct')}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setPaymentMethod('bank_transfer')}
-                          className={`p-3 rounded-2xl border text-xs font-bold flex flex-col items-center gap-1 ${
-                            paymentMethod === 'bank_transfer'
-                              ? 'border-[#0F5C5A] bg-emerald-50 dark:bg-emerald-950/40 text-[#0F5C5A] dark:text-[#C89B3C]'
-                              : 'border-slate-200 dark:border-slate-800'
-                          }`}
-                        >
-                          <Landmark className="w-5 h-5 text-[#0F5C5A] dark:text-[#C89B3C]" />
-                          <span>{tx('تحويل بنكي مباشر', 'Direct Bank Transfer')}</span>
-                        </button>
-                      </>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setPaymentMethod('card')}
-                      className={`p-3 rounded-2xl border text-xs font-bold flex flex-col items-center gap-1 ${
-                        paymentMethod === 'card'
-                          ? 'border-[#0F5C5A] bg-emerald-50 dark:bg-emerald-950/40 text-[#0F5C5A] dark:text-[#C89B3C]'
-                          : 'border-slate-200 dark:border-slate-800'
-                      }`}
-                    >
-                      <CreditCard className="w-5 h-5 text-blue-600" />
-                      <span>{tx('بطاقة بنكية', 'Bank Card')}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPaymentMethod('wallet')}
-                      className={`p-3 rounded-2xl border text-xs font-bold flex flex-col items-center gap-1 ${
-                        paymentMethod === 'wallet'
-                          ? 'border-[#0F5C5A] bg-emerald-50 dark:bg-emerald-950/40 text-[#0F5C5A] dark:text-[#C89B3C]'
-                          : 'border-slate-200 dark:border-slate-800'
-                      }`}
-                    >
-                      <Zap className="w-5 h-5 text-emerald-600" />
-                      <span>{tx('محفظة إلكترونية', 'E-Wallet')}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPaymentMethod('applepay')}
-                      className={`p-3 rounded-2xl border text-xs font-bold flex flex-col items-center gap-1 ${
-                        paymentMethod === 'applepay'
-                          ? 'border-slate-900 bg-slate-900 text-white'
-                          : 'border-slate-200 dark:border-slate-800'
-                      }`}
-                    >
-                      <Zap className="w-5 h-5 text-amber-400" />
-                      <span>Apple Pay</span>
-                    </button>
-                  </div>
-                  {!directBank?.isConfigured && isAdmin && (
-                    <p className="text-[11px] text-amber-700 dark:text-amber-300 font-bold pt-1">
-                      {tx(
-                        'ملاحظة للإدارة: لتفعيل استقبال التحويلات على حسابك البنكي الشخصي أو إنستاباي، أضف بياناتك من تبويب "الحساب البنكي الشخصي".',
-                        'Admin tip: Add your personal bank / InstaPay details in the Personal Bank tab to enable direct transfers.'
-                      )}
-                    </p>
-                  )}
-                </div>
-
-                {checkoutError && (
-                  <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 text-rose-700 text-xs font-bold">
-                    {checkoutError}
-                  </div>
-                )}
-
-                <div className="p-3 rounded-2xl bg-slate-100 dark:bg-slate-800 text-[11px] text-slate-600 dark:text-slate-300 flex items-center gap-2 font-medium">
-                  <Lock className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>
-                    {paymentMethod === 'instapay' || paymentMethod === 'bank_transfer'
-                      ? tx(
-                          'تحويل مباشر إلى الحساب البنكي الشخصي لصاحب المنصة عبر إنستاباي أو التحويل البنكي مع تأكيد فوري بعد المراجعة.',
-                          'Direct transfer to the platform owner’s personal bank account via InstaPay or bank transfer.'
-                        )
-                      : gatewayConfig.hasLiveKeys
-                        ? tx(
-                            `سيتم توجيهك لصفحة الدفع الآمنة (${gatewayConfig.provider.toUpperCase()}) لإتمام السداد بـ 3D Secure.`,
-                            `Redirecting to secure checkout (${gatewayConfig.provider.toUpperCase()}) with 3D Secure.`
-                          )
-                        : tx(
-                            'الدفع الإلكتروني بالبطاقات في وضع الاختبار (Sandbox): لإتمام الدفع الفعلي اختر إنستاباي/تحويل بنكي أو اربط بوابة Kashier.',
-                            'Cards are in Sandbox test mode; choose InstaPay / Bank Transfer for live transfer or connect Kashier merchant keys.'
-                          )}
-                  </span>
-                </div>
-
-                <button
-                  onClick={handleProcessPayment}
-                  disabled={isProcessing}
-                  className="w-full py-4 rounded-2xl bg-[#0F5C5A] hover:bg-[#157A77] text-white font-black text-xs transition shadow-lg flex items-center justify-center gap-2 disabled:opacity-50"
-                >
-                  <Receipt className="w-4 h-4" />
-                  <span>
-                    {isProcessing
-                      ? tx('جاري المتابعة...', 'Processing...')
-                      : paymentMethod === 'instapay' || paymentMethod === 'bank_transfer'
-                        ? tx(`عرض بيانات التحويل (${formatPrice(totalPrice)})`, `Show Transfer Details (${formatPrice(totalPrice)})`)
-                        : tx(`دفع ${formatPrice(totalPrice)} وتفعيل الاشتراك`, `Pay ${formatPrice(totalPrice)} & Activate`)}
-                  </span>
-                </button>
-              </div>
-            )}
-          </div>
         </div>
       )}
     </div>

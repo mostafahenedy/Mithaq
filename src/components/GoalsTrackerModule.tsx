@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { FamilyGoal, User } from '../types';
-import { MOCK_DAILY_ADVICE } from '../data/mockData';
+import { MOCK_DAILY_ADVICE } from '../data/platformCatalog';
 import { useLanguage } from '../contexts/LanguageContext';
 
 interface GoalsTrackerModuleProps {

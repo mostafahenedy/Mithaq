@@ -11,7 +11,7 @@ import {
   Sparkles,
   FileBarChart
 } from 'lucide-react';
-import { MOCK_FAMILY_TIMELINE } from '../data/mockData';
+import { MOCK_FAMILY_TIMELINE } from '../data/platformCatalog';
 import { User } from '../types';
 import { useLanguage } from '../contexts/LanguageContext';
 import { formatApiError, apiFetch } from '../utils/authToken';

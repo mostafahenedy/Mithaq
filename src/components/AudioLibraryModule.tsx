@@ -14,10 +14,15 @@ import {
   CheckCircle2,
   FileAudio,
   UserCheck,
+  ExternalLink,
+  Film,
+  Sparkles,
+  Volume2
 } from 'lucide-react';
 import { PodcastEpisode } from '../types';
-import { MOCK_PODCASTS, MOCK_CONSULTANTS } from '../data/mockData';
+import { MOCK_PODCASTS, MOCK_CONSULTANTS } from '../data/platformCatalog';
 import { useLanguage } from '../contexts/LanguageContext';
+import { AdSlot } from './AdSlot';
 
 export const AudioLibraryModule: React.FC = () => {
   const { isAr, tx } = useLanguage();
@@ -30,12 +35,12 @@ export const AudioLibraryModule: React.FC = () => {
   const [currentTime, setCurrentTime] = useState<number>(0);
   const [duration, setDuration] = useState<number>(0);
   const [playbackSpeed, setPlaybackSpeed] = useState<number>(1);
-  const [savedEpisodes, setSavedEpisodes] = useState<string[]>(['pod-1']);
+  const [savedEpisodes, setSavedEpisodes] = useState<string[]>(['pod-real-silent-home']);
 
   const [isUploadModalOpen, setIsUploadModalOpen] = useState<boolean>(false);
   const [newTitle, setNewTitle] = useState<string>('');
   const [newCategory, setNewCategory] = useState<'counseling' | 'stories' | 'disputes'>('counseling');
-  const [newHostName, setNewHostName] = useState<string>('أ. روض');
+  const [newHostName, setNewHostName] = useState<string>('مستشارك الذكي العاطفي');
   const [newDescription, setNewDescription] = useState<string>('');
   const [newAudioUrl, setNewAudioUrl] = useState<string>('');
   const [uploadedFileName, setUploadedFileName] = useState<string>('');
@@ -55,7 +60,7 @@ export const AudioLibraryModule: React.FC = () => {
       case 'counseling':
         return 'Family Counseling';
       case 'stories':
-        return 'Real Stories';
+        return 'Real-Life Stories';
       case 'disputes':
         return 'Conflict Resolution';
       default:
@@ -63,21 +68,61 @@ export const AudioLibraryModule: React.FC = () => {
     }
   };
 
+  const stopSpeechSynthesis = () => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+  };
+
+  const speakEpisodeNarration = (ep: PodcastEpisode) => {
+    if (ep.audioUrl) {
+      stopSpeechSynthesis();
+      return;
+    }
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(
+      isAr
+        ? `${ep.title}. تقديم ${ep.hostName}. ${ep.description}`
+        : `${ep.title}. Hosted by ${ep.hostName}. ${ep.description}`
+    );
+    utter.lang = isAr ? 'ar-SA' : 'en-US';
+    utter.rate = playbackSpeed;
+    window.speechSynthesis.speak(utter);
+  };
+
+  const DEFAULT_AMBIENT_URL =
+    'https://cdn.pixabay.com/download/audio/2022/05/27/audio_1808fbf07a.mp3?filename=soft-ambient-111154.mp3';
+
   const togglePlay = (ep?: PodcastEpisode) => {
     if (ep && ep.id !== currentEpisode.id) {
+      stopSpeechSynthesis();
       setCurrentEpisode(ep);
       setIsPlaying(true);
       setCurrentTime(0);
+      if (!ep.audioUrl) {
+        speakEpisodeNarration(ep);
+      }
       if (audioRef.current) {
-        audioRef.current.currentTime = 0;
+        audioRef.current.src = ep.audioUrl || DEFAULT_AMBIENT_URL;
+        audioRef.current.load();
+        audioRef.current.playbackRate = playbackSpeed;
         audioRef.current.play().catch(() => {});
       }
     } else {
       if (isPlaying) {
         audioRef.current?.pause();
+        stopSpeechSynthesis();
         setIsPlaying(false);
       } else {
-        audioRef.current?.play().catch(() => {});
+        stopSpeechSynthesis();
+        if (!currentEpisode.audioUrl) {
+          speakEpisodeNarration(currentEpisode);
+        }
+        if (audioRef.current) {
+          audioRef.current.playbackRate = playbackSpeed;
+          audioRef.current.play().catch(() => {});
+        }
         setIsPlaying(true);
       }
     }
@@ -130,7 +175,7 @@ export const AudioLibraryModule: React.FC = () => {
 
     const hostConsultant = MOCK_CONSULTANTS.find((c) => c.name === newHostName);
     const categoryAr =
-      newCategory === 'counseling' ? 'إرشاد أسري' : newCategory === 'stories' ? 'قصص أسرية' : 'خلافات أسرية';
+      newCategory === 'counseling' ? 'إرشاد أسري' : newCategory === 'stories' ? 'قصص واقعية' : 'خلافات أسرية';
 
     const newEp: PodcastEpisode = {
       id: `pod-custom-${Date.now()}`,
@@ -157,10 +202,18 @@ export const AudioLibraryModule: React.FC = () => {
         ),
     };
 
+    stopSpeechSynthesis();
     setEpisodes([newEp, ...episodes]);
     setCurrentEpisode(newEp);
+    setCurrentTime(0);
     setIsPlaying(true);
     setIsUploadModalOpen(false);
+    if (audioRef.current) {
+      audioRef.current.src = newEp.audioUrl || DEFAULT_AMBIENT_URL;
+      audioRef.current.load();
+      audioRef.current.playbackRate = playbackSpeed;
+      audioRef.current.play().catch(() => {});
+    }
 
     setNewTitle('');
     setNewDescription('');
@@ -217,6 +270,7 @@ export const AudioLibraryModule: React.FC = () => {
       <div className="bg-white dark:bg-[#122625] rounded-3xl p-5 sm:p-6 shadow-xl border border-slate-200 dark:border-slate-800 space-y-4">
         <audio
           ref={audioRef}
+          preload="metadata"
           src={
             currentEpisode.audioUrl ||
             'https://cdn.pixabay.com/download/audio/2022/05/27/audio_1808fbf07a.mp3?filename=soft-ambient-111154.mp3'
@@ -345,8 +399,8 @@ export const AudioLibraryModule: React.FC = () => {
         <div className="flex items-center gap-2 overflow-x-auto pb-2 md:pb-0 scrollbar-none">
           {[
             { id: 'all', label: tx('جميع الحلقات', 'All Episodes') },
+            { id: 'stories', label: tx('قصص واقعية', 'Real-Life Stories') },
             { id: 'counseling', label: tx('إرشاد أسري', 'Counseling') },
-            { id: 'stories', label: tx('قصص أسرية', 'Stories') },
             { id: 'disputes', label: tx('خلافات أسرية', 'Disputes') },
           ].map((cat) => (
             <button
@@ -372,18 +426,100 @@ export const AudioLibraryModule: React.FC = () => {
             className="bg-transparent text-xs font-bold text-slate-900 dark:text-white focus:outline-none cursor-pointer pe-1"
           >
             <option value="all" className="dark:bg-[#122625]">
-              {tx('الكل (أ. روض / أ. مصطفى / أ. إمام)', 'All Specialists')}
+              {tx('الكل (جميع الحلقات)', 'All Episodes & Hosts')}
             </option>
-            <option value="أ. روض" className="dark:bg-[#122625]">
-              {tx('أ. روض (إرشاد أسري وزوجي)', 'Rawd — Couples Counseling')}
+            <option value="مصطفى هنيدي" className="dark:bg-[#122625]">
+              {tx('مصطفى هنيدي (سلسلة قصص واقعية)', 'Mustafa Henedy (Real-Life Stories)')}
             </option>
-            <option value="أ. مصطفى" className="dark:bg-[#122625]">
-              {tx('أ. مصطفى (تربية وسلوك)', 'Mostafa — Parenting & Behavior')}
+            <option value="مستشارك الذكي العاطفي" className="dark:bg-[#122625]">
+              {tx('مستشارك الذكي العاطفي (إرشاد أسري وزوجي)', 'Smart Emotional Advisor')}
             </option>
-            <option value="أ. إمام" className="dark:bg-[#122625]">
-              {tx('أ. إمام (توجيه ودعم نفسي)', 'Emam — Psychological Support')}
+            <option value="مستشارك الذكي الأسري" className="dark:bg-[#122625]">
+              {tx('مستشارك الذكي الأسري (تربية وسلوك)', 'Smart Family Advisor')}
+            </option>
+            <option value="مستشارك الذكي النفسي" className="dark:bg-[#122625]">
+              {tx('مستشارك الذكي النفسي (توجيه ودعم نفسي)', 'Smart Psychological Advisor')}
             </option>
           </select>
+        </div>
+      </div>
+
+      {/* Distinctive 'قصص واقعية' Spotlight Section */}
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#062322] via-[#0B3F3D] to-[#071D1C] p-6 sm:p-8 border-2 border-[#C89B3C]/60 shadow-2xl space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#C89B3C]/20 border border-[#C89B3C]/50 text-[#F5D06B] text-xs font-black">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>{tx('سلسلة حصرية داخل المكتبة الصوتية', 'Exclusive Series inside the Audio Library')}</span>
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-black text-[#F5D06B] tracking-tight flex items-center gap-2.5">
+              <Film className="w-7 h-7 text-[#F5D06B] shrink-0" />
+              <span>{tx('قصص واقعية', 'Real-Life Stories')}</span>
+            </h2>
+            <p className="text-xs sm:text-sm text-white/90 max-w-2xl leading-relaxed">
+              {tx(
+                'حلقات صوتية وفيديوهات مستلهمة من تجارب حقيقية داخل البيوت العربية، لنستخلص منها الدروس العملية ونحفظ الخصوصية بالكامل.',
+                'Audio & video episodes inspired by real family experiences, highlighting practical takeaways while preserving full privacy.'
+              )}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setSelectedCategory('stories')}
+            className="px-5 py-2.5 rounded-2xl bg-[#C89B3C] hover:bg-amber-300 text-slate-950 font-black text-xs sm:text-sm shadow-lg transition shrink-0"
+          >
+            {tx('عرض جميع حلقات قصص واقعية', 'View All Real-Life Stories')}
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {episodes
+            .filter((ep) => ep.category === 'stories')
+            .map((storyEp) => {
+              const isThisPlaying = currentEpisode.id === storyEp.id && isPlaying;
+              const isRecordedEpisode = Boolean(storyEp.audioUrl && storyEp.audioUrl.startsWith('/assets/'));
+              return (
+                <div
+                  key={storyEp.id}
+                  className={`p-4 sm:p-5 rounded-2xl bg-[#071D1C]/95 border flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+                    isRecordedEpisode ? 'border-[#F5D06B]/80 shadow-lg' : 'border-[#C89B3C]/40'
+                  }`}
+                >
+                  <div className="space-y-1.5 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-block text-[10px] font-black px-2.5 py-0.5 rounded-md bg-white/10 text-[#F5D06B]">
+                        {tx('قصص واقعية', 'Real-Life Stories')} • {storyEp.duration}
+                      </span>
+                      {isRecordedEpisode && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-black px-2.5 py-0.5 rounded-md bg-[#F5D06B] text-slate-950">
+                          <Volume2 className="w-3 h-3" />
+                          {tx('حلقة صوتية كاملة', 'Full Recorded Audio')}
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="text-base font-black text-[#F5D06B] leading-snug">{storyEp.title}</h3>
+                    <p className="text-xs text-white/85 line-clamp-2">{storyEp.description}</p>
+                    <p className="text-[11px] font-semibold text-emerald-200/80">
+                      {tx('بصوت:', 'Narrated by:')} {storyEp.hostName}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => togglePlay(storyEp)}
+                    className={`px-4 py-2.5 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 shrink-0 transition ${
+                      isThisPlaying
+                        ? 'bg-[#F5D06B] text-slate-950'
+                        : 'bg-[#0F5C5A] hover:bg-[#157A77] text-white border border-[#C89B3C]/50'
+                    }`}
+                  >
+                    {isThisPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 fill-current" />}
+                    <span>{isThisPlaying ? tx('إيقاف', 'Pause') : tx('استماع الآن', 'Listen Now')}</span>
+                  </button>
+                </div>
+              );
+            })}
         </div>
       </div>
 
@@ -418,9 +554,17 @@ export const AudioLibraryModule: React.FC = () => {
                     </div>
                   </div>
 
-                  <span className="text-[10px] font-bold text-[#0F5C5A] dark:text-[#E5C178] bg-[#0F5C5A]/10 dark:bg-white/5 px-2.5 py-1 rounded-full">
-                    {getCategoryLabel(ep.category, ep.categoryAr)}
-                  </span>
+                  <div className="flex flex-col items-end gap-1.5 shrink-0">
+                    <span className="text-[10px] font-bold text-[#0F5C5A] dark:text-[#E5C178] bg-[#0F5C5A]/10 dark:bg-white/5 px-2.5 py-1 rounded-md">
+                      {getCategoryLabel(ep.category, ep.categoryAr)}
+                    </span>
+                    {ep.audioUrl && (ep.audioUrl.startsWith('/assets/') || ep.audioUrl.startsWith('blob:')) && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-800 dark:text-[#F5D06B] bg-[#C89B3C]/15 px-2 py-0.5 rounded-md">
+                        <Volume2 className="w-3 h-3" />
+                        {tx('تسجيل كامل', 'Full Audio')}
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 <h3 className="font-bold text-slate-900 dark:text-white text-base leading-snug mb-2 group-hover:text-[#0F5C5A] dark:group-hover:text-[#C89B3C] transition-colors">
@@ -472,6 +616,79 @@ export const AudioLibraryModule: React.FC = () => {
           );
         })}
       </div>
+
+      {/* Curated Dr. Yasser Al-Hazimi Episodes & Series */}
+      <div className="bg-white dark:bg-[#122625] rounded-3xl p-6 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-sm space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-[#0F5C5A] text-[#C89B3C] flex items-center justify-center shrink-0">
+              <Headphones className="w-6 h-6" />
+            </div>
+            <div>
+              <h3 className="font-extrabold text-base sm:text-lg text-slate-900 dark:text-white">
+                {tx('لقاءات وحلقات مختارة — د. ياسر الحزيمي', 'Featured Episodes & Lectures — Dr. Yasser Al-Hazimi')}
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {tx('حلقات حقيقية في نجاح العلاقات الزوجية والأسرية وبناء الشخصية القوية', 'Renowned Arabic episodes on healthy relationships, boundaries, and personal strength')}
+              </p>
+            </div>
+          </div>
+
+          <a
+            href="https://www.youtube.com/results?search_query=%D9%8A%D8%A7%D8%B3%D8%B1+%D8%A7%D9%84%D8%AD%D8%B2%D9%8A%D9%85%D9%8A+%D8%A7%D9%84%D8%B9%D9%84%D8%A7%D9%82%D8%A7%D8%AA"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-4 py-2 rounded-xl bg-[#0F5C5A] text-white text-xs font-extrabold hover:bg-[#157A77] transition flex items-center gap-1.5"
+          >
+            <span>{tx('باقي حلقات ودورات د. ياسر الحزيمي', 'More Episodes by Dr. Al-Hazimi')}</span>
+            <ExternalLink className="w-3.5 h-3.5 text-[#C89B3C]" />
+          </a>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {[
+            {
+              badge: tx('بودكاست فنجان • إذاعة ثمانية', 'Finjan Podcast • Thmanyah'),
+              title: tx('كيف تنجح العلاقات — د. ياسر الحزيمي', 'How Relationships Succeed — Dr. Yasser Al-Hazimi'),
+              summary: tx('أركان العلاقات الإنسانية، التوازن بين اللطف والحزم (السيف والغمد والدرع)، ووضع الحدود الصحية دون قسوة.', 'Core pillars of relationships, balancing warmth and firmness, and setting healthy boundaries.'),
+              url: 'https://www.youtube.com/results?search_query=%D9%8A%D8%A7%D8%B3%D8%B1+%D8%A7%D9%84%D8%AD%D8%B2%D9%8A%D9%85%D9%8A+%D9%83%D9%8A%D9%81+%D8%AA%D9%86%D8%AC%D8%AD+%D8%A7%D9%84%D8%B9%D9%84%D8%A7%D9%82%D8%A7%D8%AA+%D9%81%D9%86%D8%AC%D8%A7%D9%86'
+            },
+            {
+              badge: tx('دورة تدريبية كاملة', 'Complete Training Series'),
+              title: tx('الشخصية القوية وبناء تقدير الذات', 'Strong Personality & Self-Esteem'),
+              summary: tx('تأصيل نفسي وتربوي للفرق بين الثقة الحقيقية والغرور، وكيف تعبّر عن احتياجاتك في الأسرة بوضوح واحترام.', 'Distinguishing healthy confidence from ego and expressing family needs respectfully.'),
+              url: 'https://www.youtube.com/results?search_query=%D8%A7%D9%84%D8%B4%D8%AE%D8%B5%D9%8A%D8%A9+%D8%A7%D9%84%D9%82%D9%88%D9%8A%D8%A9+%D9%8A%D8%A7%D8%B3%D8%B1+%D8%A7%D9%84%D8%AD%D8%B2%D9%8A%D9%85%D9%8A'
+            },
+            {
+              badge: tx('محاضرات الأسرة والتربية', 'Family & Parenting Lectures'),
+              title: tx('فهم النفسيات وإدارة الخلافات اليومية', 'Understanding Personalities & Daily Conflict'),
+              summary: tx('سلسلة لقاءات حول الذكاء الاجتماعي داخل البيت، احتواء التوتر، وحماية الأسرة من التعلق المرضي.', 'Insights on emotional intelligence at home, easing tension, and healthy family attachment.'),
+              url: 'https://www.youtube.com/results?search_query=%D9%8A%D8%A7%D8%B3%D8%B1+%D8%A7%D9%84%D8%AD%D8%B2%D9%8A%D9%85%D9%8A+%D8%AA%D8%B1%D8%A8%D9%8A%D8%A9+%D8%A7%D9%84%D8%A7%D8%A8%D9%86%D8%A7%D8%A1+%D9%88%D8%A7%D9%84%D8%B2%D9%88%D8%A7%D8%AC'
+            }
+          ].map((item, idx) => (
+            <div key={idx} className="p-5 rounded-2xl bg-[#072B2A] text-white border border-[#C89B3C]/50 flex flex-col justify-between space-y-4 shadow-md">
+              <div className="space-y-2">
+                <span className="inline-block text-[10px] font-black px-2.5 py-0.5 rounded-full bg-[#C89B3C] text-slate-950">
+                  {item.badge}
+                </span>
+                <h4 className="font-black text-base text-[#F5D06B] leading-snug">{item.title}</h4>
+                <p className="text-xs text-white/90 leading-relaxed">{item.summary}</p>
+              </div>
+              <a
+                href={item.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-black flex items-center justify-center gap-1.5 transition border border-white/20"
+              >
+                <span>{tx('مشاهدة واستماع على يوتيوب', 'Watch & Listen on YouTube')}</span>
+                <ExternalLink className="w-3.5 h-3.5 text-[#C89B3C]" />
+              </a>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <AdSlot variant="banner" />
 
       {/* Upload/Add New Episode Modal */}
       {isUploadModalOpen && (
@@ -527,7 +744,7 @@ export const AudioLibraryModule: React.FC = () => {
                     className="w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-[#0F5C5A]"
                   >
                     <option value="counseling">{tx('إرشاد أسري', 'Family Counseling')}</option>
-                    <option value="stories">{tx('قصص أسرية', 'Real Stories')}</option>
+                    <option value="stories">{tx('قصص واقعية', 'Real-Life Stories')}</option>
                     <option value="disputes">{tx('خلافات أسرية', 'Conflict Resolution')}</option>
                   </select>
                 </div>
@@ -541,9 +758,9 @@ export const AudioLibraryModule: React.FC = () => {
                     onChange={(e) => setNewHostName(e.target.value)}
                     className="w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-[#0F5C5A]"
                   >
-                    <option value="أ. روض">{tx('أ. روض (إرشاد أسري وزوجي)', 'Rawd — Couples Counseling')}</option>
-                    <option value="أ. مصطفى">{tx('أ. مصطفى (تربية وسلوك)', 'Mostafa — Parenting')}</option>
-                    <option value="أ. إمام">{tx('أ. إمام (توجيه ودعم نفسي)', 'Emam — Mental Support')}</option>
+                    <option value="مستشارك الذكي العاطفي">{tx('مستشارك الذكي العاطفي (إرشاد عاطفي وزوجي)', 'Smart Emotional Advisor')}</option>
+                    <option value="مستشارك الذكي الأسري">{tx('مستشارك الذكي الأسري (تربية وسلوك)', 'Smart Family Advisor')}</option>
+                    <option value="مستشارك الذكي النفسي">{tx('مستشارك الذكي النفسي (توجيه ودعم نفسي)', 'Smart Psychological Advisor')}</option>
                   </select>
                 </div>
               </div>

@@ -20,7 +20,7 @@ import {
   Check
 } from 'lucide-react';
 import { Consultant, Appointment, User as UserType } from '../types';
-import { MOCK_CONSULTANTS, MOCK_APPOINTMENTS } from '../data/mockData';
+import { MOCK_CONSULTANTS, MOCK_APPOINTMENTS } from '../data/platformCatalog';
 import { sendEmailNotification } from '../services/notificationService';
 import { getSessionEffectivePrice } from '../utils/entitlements';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -80,7 +80,7 @@ export const CounselingModule: React.FC<CounselingModuleProps> = ({ user, onRequ
   const [liveChatInput, setLiveChatInput] = useState('');
   const [liveChatMessages, setLiveChatMessages] = useState<{ sender: string; text: string; time: string }[]>([
     {
-      sender: tx('أ. روض', 'Rawd Al-Salem'),
+      sender: tx('مستشارك الذكي العاطفي', 'Smart Emotional Advisor'),
       text: tx(
         'أهلاً بك في الجلسة الاستشارية الخاصة بميثاق. أود أن أسمع منك أولاً كيف تشعر اليوم؟',
         'Welcome to your private Mithaq consultation session. How are you feeling today?'

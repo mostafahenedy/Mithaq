@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Heart, Copy, Check, Sparkles, TrendingUp, Award } from 'lucide-react';
-import { MOCK_COUPLES_ASSESSMENT } from '../data/mockData';
+import { MOCK_COUPLES_ASSESSMENT } from '../data/platformCatalog';
 import { User } from '../types';
 import { PaywallGate } from './PaywallGate';
 import { useLanguage } from '../contexts/LanguageContext';
