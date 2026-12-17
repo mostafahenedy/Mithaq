@@ -371,7 +371,7 @@ export function App() {
       case 'goals':
         return <GoalsTrackerModule user={currentUser} />;
       case 'audio-library':
-        return <AudioLibraryModule />;
+        return <AudioLibraryModule user={currentUser} />;
       case 'monetization':
         return (
           <MonetizationModule

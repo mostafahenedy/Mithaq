@@ -2354,7 +2354,75 @@ ${textInput}
   });
 
   app.get("/api/health", (_req, res) => {
-    res.json({ status: "ok", app: "Mithaq SaaS Platform", timestamp: new Date() });
+    res.json({ status: "ok", app: "Mithaq SaaS Platform", owner: "Mustafa Henedy", timestamp: new Date() });
+  });
+
+  app.use('/.well-known', express.static(path.join(process.cwd(), 'public', '.well-known')));
+
+  app.get("/privacy", (_req, res) => {
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.send(`<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>سياسة الخصوصية وحذف البيانات | منصة وتطبيق ميثاق</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background:#0B1A19; color:#f1f5f9; margin:0; padding:32px 16px; line-height:1.8; }
+    .card { max-width:780px; margin:0 auto; background:#102524; border:1px solid rgba(200,155,60,.45); border-radius:20px; padding:28px; }
+    h1, h2 { color:#F5D06B; margin-top:0; }
+    a { color:#F5D06B; }
+    .meta { font-size:14px; color:#cbd5e1; border-bottom:1px solid rgba(255,255,255,.1); padding-bottom:12px; margin-bottom:20px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>سياسة الخصوصية وحذف البيانات — منصة وتطبيق ميثاق (Mithaq)</h1>
+    <div class="meta">
+      المالك والمشرف الرسمي: <strong>مصطفى هنيدي</strong> | البريد الرسمي: <a href="mailto:mhenedy87@gmail.com">mhenedy87@gmail.com</a> | الهاتف: <span dir="ltr">+201009414260</span>
+    </div>
+    <h2>1. البيانات التي يتم جمعها</h2>
+    <p>تجمع منصة وتطبيق ميثاق الحد الأدنى اللازم لتشغيل الخدمة فقط: بيانات الحساب عند التسجيل (الاسم، البريد الإلكتروني، رقم الهاتف الاختياري)، سجل المواقف الأسرية الذي يُدخله المستخدم بنفسه، ومحادثات المستشار الذكي الخاصة بالحساب.</p>
+    <h2>2. الخصوصية وعدم بيع البيانات</h2>
+    <p>لا تُباع بيانات الأسرة أو المحادثات الخاصة ولا تُشارك مع أي جهات تسويقية أو أطراف ثالثة. تُنقل جميع البيانات عبر اتصال مشفر HTTPS، وتُحفظ كلمات المرور بتجزئة scrypt مشفرة.</p>
+    <h2>3. حق حذف الحساب والبيانات</h2>
+    <p>يحق للمستخدم مسح سجل محادثاته أو حذف حسابه وجميع بياناته المرتبطة نهائياً وفوراً من داخل «إعدادات الحساب» في التطبيق، أو عبر مراسلة الدعم الرسمي على <a href="mailto:mhenedy87@gmail.com">mhenedy87@gmail.com</a>.</p>
+    <p><a href="/">← العودة إلى منصة ميثاق</a></p>
+  </div>
+</body>
+</html>`);
+  });
+
+  app.get("/terms", (_req, res) => {
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.send(`<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>الشروط والأحكام وحقوق الملكية | منصة وتطبيق ميثاق</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background:#0B1A19; color:#f1f5f9; margin:0; padding:32px 16px; line-height:1.8; }
+    .card { max-width:780px; margin:0 auto; background:#102524; border:1px solid rgba(200,155,60,.45); border-radius:20px; padding:28px; }
+    h1, h2 { color:#F5D06B; margin-top:0; }
+    a { color:#F5D06B; }
+    .meta { font-size:14px; color:#cbd5e1; border-bottom:1px solid rgba(255,255,255,.1); padding-bottom:12px; margin-bottom:20px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>الشروط والأحكام وحقوق الملكية الفكرية — منصة وتطبيق ميثاق (Mithaq)</h1>
+    <div class="meta">
+      المؤسس ومالك الحقوق الفكرية: <strong>مصطفى هنيدي</strong> | القاهرة، جمهورية مصر العربية | <a href="mailto:mhenedy87@gmail.com">mhenedy87@gmail.com</a>
+    </div>
+    <h2>1. نطاق الخدمة والإرشاد</h2>
+    <p>تقدم منصة ميثاق إرشاداً أسرياً وتربوياً وأدوات لتحسين الحوار الزوجي، ولا تقدم تشخيصاً طبياً أو علاجاً نفسياً سريرياً أو وصفاً للأدوية. في حالات الخطر أو الطوارئ في مصر يرجى الاتصال فوراً بالنجدة 122، الدعم النفسي 16328، أو نجدة الطفل 16000.</p>
+    <h2>2. الملكية الفكرية</h2>
+    <p>جميع الحقوق الفكرية والبرمجية والاسم التجاري «ميثاق - Mithaq» والتصميمات والحلقات الصوتية وسلسلة «قصص واقعية» محفوظة للمؤسس <strong>مصطفى هنيدي</strong>، ولا يجوز إعادة نشرها أو استنساخها تجارياً دون إذن كتابي مسبق.</p>
+    <p><a href="/">← العودة إلى منصة ميثاق</a></p>
+  </div>
+</body>
+</html>`);
   });
 
   // Vite middleware for development vs static serve for production

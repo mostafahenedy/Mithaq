@@ -14,18 +14,24 @@ import {
   CheckCircle2,
   FileAudio,
   UserCheck,
-  ExternalLink,
   Film,
   Sparkles,
   Volume2
 } from 'lucide-react';
-import { PodcastEpisode } from '../types';
+import { PodcastEpisode, User } from '../types';
 import { MOCK_PODCASTS, MOCK_CONSULTANTS } from '../data/platformCatalog';
 import { useLanguage } from '../contexts/LanguageContext';
 import { AdSlot } from './AdSlot';
 
-export const AudioLibraryModule: React.FC = () => {
+interface AudioLibraryModuleProps {
+  user?: User;
+}
+
+export const AudioLibraryModule: React.FC<AudioLibraryModuleProps> = ({ user }) => {
   const { isAr, tx } = useLanguage();
+  const isOwnerAdmin = Boolean(
+    user && (user.role === 'admin' || user.email?.toLowerCase() === 'mhenedy87@gmail.com')
+  );
   const [episodes, setEpisodes] = useState<PodcastEpisode[]>(MOCK_PODCASTS);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedHost, setSelectedHost] = useState<string>('all');
@@ -39,12 +45,14 @@ export const AudioLibraryModule: React.FC = () => {
 
   const [isUploadModalOpen, setIsUploadModalOpen] = useState<boolean>(false);
   const [newTitle, setNewTitle] = useState<string>('');
-  const [newCategory, setNewCategory] = useState<'counseling' | 'stories' | 'disputes'>('counseling');
-  const [newHostName, setNewHostName] = useState<string>('مستشارك الذكي العاطفي');
+  const [newCategory, setNewCategory] = useState<'counseling' | 'stories' | 'disputes'>('stories');
+  const [newHostName, setNewHostName] = useState<string>('مصطفى هنيدي');
   const [newDescription, setNewDescription] = useState<string>('');
   const [newAudioUrl, setNewAudioUrl] = useState<string>('');
   const [uploadedFileName, setUploadedFileName] = useState<string>('');
   const [successToast, setSuccessToast] = useState<string | null>(null);
+
+  const uniqueHosts = Array.from(new Set(episodes.map((ep) => ep.hostName)));
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
@@ -250,19 +258,21 @@ export const AudioLibraryModule: React.FC = () => {
             </h1>
             <p className="text-slate-200 text-sm sm:text-base leading-relaxed">
               {tx(
-                'استمع إلى حلقات صوتية موجهة في الإرشاد الأسري وقصص وتجارب التعامل مع الخلافات الأسرية يقدمها نخبة من مستشاري ميثاق.',
-                'Listen to guided counseling sessions and real conflict-resolution stories hosted by Mithaq specialists.'
+                'استمع إلى حلقات سلسلة «قصص واقعية» والحلقات الصوتية الحقيقية داخل منصة ميثاق.',
+                'Listen to the Real-Life Stories series and genuine audio episodes on Mithaq.'
               )}
             </p>
           </div>
 
-          <button
-            onClick={() => setIsUploadModalOpen(true)}
-            className="group flex items-center gap-3 bg-[#C89B3C] hover:bg-[#b08630] text-slate-950 font-bold px-6 py-3.5 rounded-2xl shadow-xl transition-all transform hover:-translate-y-0.5 active:translate-y-0 shrink-0"
-          >
-            <PlusCircle className="w-5 h-5 text-slate-950 group-hover:rotate-90 transition-transform" />
-            <span>{tx('إضافة / رفع حلقة جديدة', 'Upload New Episode')}</span>
-          </button>
+          {isOwnerAdmin && (
+            <button
+              onClick={() => setIsUploadModalOpen(true)}
+              className="group flex items-center gap-3 bg-[#C89B3C] hover:bg-[#b08630] text-slate-950 font-bold px-6 py-3.5 rounded-2xl shadow-xl transition-all transform hover:-translate-y-0.5 active:translate-y-0 shrink-0"
+            >
+              <PlusCircle className="w-5 h-5 text-slate-950 group-hover:rotate-90 transition-transform" />
+              <span>{tx('إضافة / رفع حلقة جديدة', 'Upload New Episode')}</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -419,7 +429,7 @@ export const AudioLibraryModule: React.FC = () => {
 
         <div className="flex items-center gap-2 bg-white dark:bg-[#122625] p-1.5 rounded-2xl border border-slate-200 dark:border-slate-800">
           <UserCheck className="w-4 h-4 text-[#0F5C5A] dark:text-[#C89B3C] ms-2" />
-          <span className="text-xs font-bold text-slate-500 dark:text-slate-400">{tx('المستشار:', 'Host:')}</span>
+          <span className="text-xs font-bold text-slate-500 dark:text-slate-400">{tx('المقدم:', 'Host:')}</span>
           <select
             value={selectedHost}
             onChange={(e) => setSelectedHost(e.target.value)}
@@ -428,18 +438,11 @@ export const AudioLibraryModule: React.FC = () => {
             <option value="all" className="dark:bg-[#122625]">
               {tx('الكل (جميع الحلقات)', 'All Episodes & Hosts')}
             </option>
-            <option value="مصطفى هنيدي" className="dark:bg-[#122625]">
-              {tx('مصطفى هنيدي (سلسلة قصص واقعية)', 'Mustafa Henedy (Real-Life Stories)')}
-            </option>
-            <option value="مستشارك الذكي العاطفي" className="dark:bg-[#122625]">
-              {tx('مستشارك الذكي العاطفي (إرشاد أسري وزوجي)', 'Smart Emotional Advisor')}
-            </option>
-            <option value="مستشارك الذكي الأسري" className="dark:bg-[#122625]">
-              {tx('مستشارك الذكي الأسري (تربية وسلوك)', 'Smart Family Advisor')}
-            </option>
-            <option value="مستشارك الذكي النفسي" className="dark:bg-[#122625]">
-              {tx('مستشارك الذكي النفسي (توجيه ودعم نفسي)', 'Smart Psychological Advisor')}
-            </option>
+            {uniqueHosts.map((host) => (
+              <option key={host} value={host} className="dark:bg-[#122625]">
+                {host}
+              </option>
+            ))}
           </select>
         </div>
       </div>
@@ -617,81 +620,16 @@ export const AudioLibraryModule: React.FC = () => {
         })}
       </div>
 
-      {/* Curated Dr. Yasser Al-Hazimi Episodes & Series */}
-      <div className="bg-white dark:bg-[#122625] rounded-3xl p-6 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-sm space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-[#0F5C5A] text-[#C89B3C] flex items-center justify-center shrink-0">
-              <Headphones className="w-6 h-6" />
-            </div>
-            <div>
-              <h3 className="font-extrabold text-base sm:text-lg text-slate-900 dark:text-white">
-                {tx('لقاءات وحلقات مختارة — د. ياسر الحزيمي', 'Featured Episodes & Lectures — Dr. Yasser Al-Hazimi')}
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                {tx('حلقات حقيقية في نجاح العلاقات الزوجية والأسرية وبناء الشخصية القوية', 'Renowned Arabic episodes on healthy relationships, boundaries, and personal strength')}
-              </p>
-            </div>
-          </div>
-
-          <a
-            href="https://www.youtube.com/results?search_query=%D9%8A%D8%A7%D8%B3%D8%B1+%D8%A7%D9%84%D8%AD%D8%B2%D9%8A%D9%85%D9%8A+%D8%A7%D9%84%D8%B9%D9%84%D8%A7%D9%82%D8%A7%D8%AA"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="px-4 py-2 rounded-xl bg-[#0F5C5A] text-white text-xs font-extrabold hover:bg-[#157A77] transition flex items-center gap-1.5"
-          >
-            <span>{tx('باقي حلقات ودورات د. ياسر الحزيمي', 'More Episodes by Dr. Al-Hazimi')}</span>
-            <ExternalLink className="w-3.5 h-3.5 text-[#C89B3C]" />
-          </a>
+      {filteredEpisodes.length === 0 && (
+        <div className="bg-white dark:bg-[#122625] rounded-3xl p-8 text-center border border-slate-200 dark:border-slate-800 text-sm font-bold text-slate-500 dark:text-slate-400">
+          {tx('لا توجد حلقات مضافة في هذا التصنيف حالياً.', 'No episodes added in this category yet.')}
         </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {[
-            {
-              badge: tx('بودكاست فنجان • إذاعة ثمانية', 'Finjan Podcast • Thmanyah'),
-              title: tx('كيف تنجح العلاقات — د. ياسر الحزيمي', 'How Relationships Succeed — Dr. Yasser Al-Hazimi'),
-              summary: tx('أركان العلاقات الإنسانية، التوازن بين اللطف والحزم (السيف والغمد والدرع)، ووضع الحدود الصحية دون قسوة.', 'Core pillars of relationships, balancing warmth and firmness, and setting healthy boundaries.'),
-              url: 'https://www.youtube.com/results?search_query=%D9%8A%D8%A7%D8%B3%D8%B1+%D8%A7%D9%84%D8%AD%D8%B2%D9%8A%D9%85%D9%8A+%D9%83%D9%8A%D9%81+%D8%AA%D9%86%D8%AC%D8%AD+%D8%A7%D9%84%D8%B9%D9%84%D8%A7%D9%82%D8%A7%D8%AA+%D9%81%D9%86%D8%AC%D8%A7%D9%86'
-            },
-            {
-              badge: tx('دورة تدريبية كاملة', 'Complete Training Series'),
-              title: tx('الشخصية القوية وبناء تقدير الذات', 'Strong Personality & Self-Esteem'),
-              summary: tx('تأصيل نفسي وتربوي للفرق بين الثقة الحقيقية والغرور، وكيف تعبّر عن احتياجاتك في الأسرة بوضوح واحترام.', 'Distinguishing healthy confidence from ego and expressing family needs respectfully.'),
-              url: 'https://www.youtube.com/results?search_query=%D8%A7%D9%84%D8%B4%D8%AE%D8%B5%D9%8A%D8%A9+%D8%A7%D9%84%D9%82%D9%88%D9%8A%D8%A9+%D9%8A%D8%A7%D8%B3%D8%B1+%D8%A7%D9%84%D8%AD%D8%B2%D9%8A%D9%85%D9%8A'
-            },
-            {
-              badge: tx('محاضرات الأسرة والتربية', 'Family & Parenting Lectures'),
-              title: tx('فهم النفسيات وإدارة الخلافات اليومية', 'Understanding Personalities & Daily Conflict'),
-              summary: tx('سلسلة لقاءات حول الذكاء الاجتماعي داخل البيت، احتواء التوتر، وحماية الأسرة من التعلق المرضي.', 'Insights on emotional intelligence at home, easing tension, and healthy family attachment.'),
-              url: 'https://www.youtube.com/results?search_query=%D9%8A%D8%A7%D8%B3%D8%B1+%D8%A7%D9%84%D8%AD%D8%B2%D9%8A%D9%85%D9%8A+%D8%AA%D8%B1%D8%A8%D9%8A%D8%A9+%D8%A7%D9%84%D8%A7%D8%A8%D9%86%D8%A7%D8%A1+%D9%88%D8%A7%D9%84%D8%B2%D9%88%D8%A7%D8%AC'
-            }
-          ].map((item, idx) => (
-            <div key={idx} className="p-5 rounded-2xl bg-[#072B2A] text-white border border-[#C89B3C]/50 flex flex-col justify-between space-y-4 shadow-md">
-              <div className="space-y-2">
-                <span className="inline-block text-[10px] font-black px-2.5 py-0.5 rounded-full bg-[#C89B3C] text-slate-950">
-                  {item.badge}
-                </span>
-                <h4 className="font-black text-base text-[#F5D06B] leading-snug">{item.title}</h4>
-                <p className="text-xs text-white/90 leading-relaxed">{item.summary}</p>
-              </div>
-              <a
-                href={item.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-black flex items-center justify-center gap-1.5 transition border border-white/20"
-              >
-                <span>{tx('مشاهدة واستماع على يوتيوب', 'Watch & Listen on YouTube')}</span>
-                <ExternalLink className="w-3.5 h-3.5 text-[#C89B3C]" />
-              </a>
-            </div>
-          ))}
-        </div>
-      </div>
+      )}
 
       <AdSlot variant="banner" />
 
-      {/* Upload/Add New Episode Modal */}
-      {isUploadModalOpen && (
+      {/* Upload/Add New Episode Modal (Admin Owner Only) */}
+      {isOwnerAdmin && isUploadModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto animate-in fade-in">
           <div className="bg-white dark:bg-[#122625] rounded-3xl p-6 sm:p-8 max-w-lg w-full shadow-2xl border border-slate-200 dark:border-slate-800 space-y-6 relative">
             <button
@@ -751,16 +689,17 @@ export const AudioLibraryModule: React.FC = () => {
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    {tx('المستشار المقدم *', 'Host Specialist *')}
+                    {tx('مقدم الحلقة *', 'Episode Host *')}
                   </label>
                   <select
                     value={newHostName}
                     onChange={(e) => setNewHostName(e.target.value)}
                     className="w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-[#0F5C5A]"
                   >
-                    <option value="مستشارك الذكي العاطفي">{tx('مستشارك الذكي العاطفي (إرشاد عاطفي وزوجي)', 'Smart Emotional Advisor')}</option>
-                    <option value="مستشارك الذكي الأسري">{tx('مستشارك الذكي الأسري (تربية وسلوك)', 'Smart Family Advisor')}</option>
-                    <option value="مستشارك الذكي النفسي">{tx('مستشارك الذكي النفسي (توجيه ودعم نفسي)', 'Smart Psychological Advisor')}</option>
+                    <option value="مصطفى هنيدي">{tx('مصطفى هنيدي (سلسلة قصص واقعية)', 'Mustafa Henedy (Real-Life Stories)')}</option>
+                    <option value="مستشارك الذكي العاطفي">{tx('مستشارك الذكي العاطفي', 'Smart Emotional Advisor')}</option>
+                    <option value="مستشارك الذكي الأسري">{tx('مستشارك الذكي الأسري', 'Smart Family Advisor')}</option>
+                    <option value="مستشارك الذكي النفسي">{tx('مستشارك الذكي النفسي', 'Smart Psychological Advisor')}</option>
                   </select>
                 </div>
               </div>

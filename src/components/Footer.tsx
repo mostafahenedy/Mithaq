@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ShieldCheck, Lock, PhoneCall, Mail, MapPin, X } from 'lucide-react';
+import { ShieldCheck, Lock, PhoneCall, Mail, MapPin, X, FileCheck2, ExternalLink } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
 
 interface FooterProps {
@@ -14,7 +14,7 @@ export const Footer: React.FC<FooterProps> = ({
   onOpenMobileAccess
 }) => {
   const { isAr, tx } = useLanguage();
-  const [policyModal, setPolicyModal] = useState<'privacy' | 'terms' | 'security' | null>(null);
+  const [policyModal, setPolicyModal] = useState<'privacy' | 'terms' | 'security' | 'verification' | null>(null);
 
   const handleTabNav = (tabId: string) => {
     if (onNavigateToTab) {
@@ -189,8 +189,17 @@ export const Footer: React.FC<FooterProps> = ({
 
         {/* Bottom Bar */}
         <div className="pt-8 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 gap-4">
-          <p>{tx('© 2026 منصة ميثاق الأسرية. جميع الحقوق محفوظة.', '© 2026 Mithaq Family Platform. All rights reserved.')}</p>
-          <div className="flex items-center gap-6">
+          <p>
+            {tx(
+              '© 2026 منصة وتطبيق ميثاق الأسرية — جميع الحقوق الفكرية والبرمجية محفوظة للمؤسس مصطفى هنيدي.',
+              '© 2026 Mithaq Family Platform & App — All IP & software rights reserved to Founder Mustafa Henedy.'
+            )}
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6">
+            <button type="button" onClick={() => setPolicyModal('verification')} className="text-[#F5D06B] hover:text-white font-bold flex items-center gap-1">
+              <FileCheck2 className="w-3.5 h-3.5" />
+              <span>{tx('توثيق المنصة والملكية', 'Platform Verification & IP')}</span>
+            </button>
             <button type="button" onClick={() => setPolicyModal('privacy')} className="hover:text-white">
               {tx('سياسة الخصوصية وحذف البيانات', 'Privacy & Data Deletion')}
             </button>
@@ -204,22 +213,63 @@ export const Footer: React.FC<FooterProps> = ({
         </div>
       </div>
 
-      {/* Policy & Data Retention Modal */}
+      {/* Policy, Data Retention & Verification Modal */}
       {policyModal && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-[#0B1A19] text-slate-900 dark:text-slate-100 rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+          <div className="bg-white dark:bg-[#0B1A19] text-slate-900 dark:text-slate-100 rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
               <h3 className="font-black text-base text-[#0F5C5A] dark:text-[#C89B3C]">
-                {policyModal === 'privacy'
-                  ? tx('سياسة الخصوصية والاحتفاظ بالبيانات وحذفها', 'Privacy, Data Retention & Deletion Policy')
-                  : policyModal === 'terms'
-                    ? tx('الشروط والأحكام وحدود الإرشاد الذكي', 'Terms & AI Guidance Boundaries')
-                    : tx('أمان البيانات والمعلومات التقني', 'Technical Data Security')}
+                {policyModal === 'verification'
+                  ? tx('وثيقة اعتماد المنصة وحقوق الملكية والتطبيق', 'Platform & App Verification & IP Record')
+                  : policyModal === 'privacy'
+                    ? tx('سياسة الخصوصية والاحتفاظ بالبيانات وحذفها', 'Privacy, Data Retention & Deletion Policy')
+                    : policyModal === 'terms'
+                      ? tx('الشروط والأحكام وحدود الإرشاد الذكي', 'Terms & AI Guidance Boundaries')
+                      : tx('أمان البيانات والمعلومات التقني', 'Technical Data Security')}
               </h3>
               <button onClick={() => setPolicyModal(null)} className="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            {policyModal === 'verification' && (
+              <div className="space-y-3 text-xs leading-relaxed text-slate-700 dark:text-slate-300">
+                <div className="p-3.5 rounded-2xl bg-[#0F5C5A]/10 dark:bg-[#0F5C5A]/25 border border-[#C89B3C]/40 space-y-1.5">
+                  <p><strong>{tx('اسم المنصة والتطبيق:', 'Platform & App Name:')}</strong> {tx('منصة وتطبيق ميثاق الأسرية (Mithaq)', 'Mithaq Family Guidance Platform & App')}</p>
+                  <p><strong>{tx('المؤسس ومالك الحقوق الفكرية:', 'Founder & IP Owner:')}</strong> {tx('مصطفى هنيدي', 'Mustafa Henedy')}</p>
+                  <p><strong>{tx('البريد الرسمي للتوثيق والدعم:', 'Official Verification Email:')}</strong> <span dir="ltr">mhenedy87@gmail.com</span></p>
+                  <p><strong>{tx('نطاق الحماية:', 'Protected Assets:')}</strong> {tx('العلامة والهوية البصرية، الشيفرة البرمجية، منظومة المستشارين الأربعة، وسلسلة «قصص واقعية» الصوتية.', 'Brand identity, source code, 4 specialized AI advisor modules, and Real-Life Stories audio series.')}</p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <p className="font-black text-[#0F5C5A] dark:text-[#F5D06B]">
+                    {tx('الروابط القانونية المعتمدة لتوثيق المتاجر (Google Play / App Store):', 'Public Store Verification Endpoints:')}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <a href="/privacy" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold hover:text-[#0F5C5A] dark:hover:text-[#F5D06B]">
+                      <span>/privacy</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                    <a href="/terms" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold hover:text-[#0F5C5A] dark:hover:text-[#F5D06B]">
+                      <span>/terms</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                    <a href="/.well-known/assetlinks.json" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold hover:text-[#0F5C5A] dark:hover:text-[#F5D06B]">
+                      <span>assetlinks.json</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+                </div>
+
+                <p>
+                  <strong>{tx('مسار التوثيق الرسمي:', 'Official Registration Checklist:')}</strong>{' '}
+                  {tx(
+                    '1) إيداع البرمجية وحقوق النشر في مكتب الملكية الفكرية بهيئة ITIDA في مصر، 2) تسجيل العلامة التجارية «ميثاق»، 3) ربط نطاق رسمي بشهادة SSL وإدراج بصمة التطبيق في Google Play Console و Apple Developer.',
+                    '1) Register software copyright with ITIDA IP office, 2) Trademark the Mithaq name/logo, 3) Bind a custom SSL domain and add your Play Store SHA-256 fingerprint.'
+                  )}
+                </p>
+              </div>
+            )}
 
             {policyModal === 'privacy' && (
               <div className="space-y-2.5 text-xs leading-relaxed text-slate-700 dark:text-slate-300">
